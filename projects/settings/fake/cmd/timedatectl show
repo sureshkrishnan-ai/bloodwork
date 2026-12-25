@@ -1,0 +1,6 @@
+Timezone=Europe/London
+LocalRTC=no
+CanNTP=yes
+NTP=yes
+NTPSynchronized=yes
+TimeUSec=Fri 2026-12-25 08:22:32 GMT

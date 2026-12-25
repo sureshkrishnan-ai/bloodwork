@@ -1,0 +1,32 @@
+namespace my_code
+
+// A Bloodcell app written in Blood: the state, how it looks (view) and what each event does (on).
+
+pub struct App {
+    count: i64 = 0
+    name: str = ""
+}
+
+impl cell.App for App {
+    fn view(s: Self, mut ui: cell.Ui) {
+        ui.col(cell.Layout { gap: 12.0, pad: 20.0 }) { mut ui =>
+            ui.title("My Code")
+            ui.text_box("name", s.name, "Your name")
+            ui.label(if s.name == "" { "Count: ${s.count}" } else { "${s.name}: ${s.count}" })
+            ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+                ui.button("minus", "−")
+                ui.primary("plus", "+")
+            }
+        }
+    }
+
+    fn on(mut s: Self, e: cell.Event) {
+        if e.pressed("plus") { s.count = s.count + 1 }
+        if e.pressed("minus") { s.count = s.count - 1 }
+        if e.changed("name") { s.name = e.text.clone() }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs } { provide { ui.WindowHost } { cell.run("My Code", 400.0, 320.0, App {}) } }
+}

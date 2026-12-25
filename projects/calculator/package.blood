@@ -1,0 +1,10 @@
+Package {
+    name: "calculator"
+    version: "0.1.0"
+    entry: "calculator.main"
+    caps: [.Fs, .Env, .Process]
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "bloodcell", source: .Path { path: "../../../bloodcell" }, allow_ffi: true }
+    ]
+}

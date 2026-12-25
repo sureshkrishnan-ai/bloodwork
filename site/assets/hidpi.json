@@ -1,0 +1,922 @@
+{
+ "assets/controls/Accordion.webp": [
+  332,
+  172
+ ],
+ "assets/controls/Alert.webp": [
+  332,
+  96
+ ],
+ "assets/controls/AreaChart.webp": [
+  332,
+  212
+ ],
+ "assets/controls/Avatar.webp": [
+  72,
+  72
+ ],
+ "assets/controls/AvatarGroup.webp": [
+  172,
+  68
+ ],
+ "assets/controls/Badge.webp": [
+  76,
+  52
+ ],
+ "assets/controls/BarChart.webp": [
+  312,
+  192
+ ],
+ "assets/controls/Breadcrumb.webp": [
+  292,
+  56
+ ],
+ "assets/controls/BusyBar.webp": [
+  252,
+  38
+ ],
+ "assets/controls/Button.webp": [
+  128,
+  68
+ ],
+ "assets/controls/Calendar.webp": [
+  312,
+  292
+ ],
+ "assets/controls/Canvas.webp": [
+  332,
+  232
+ ],
+ "assets/controls/Card.webp": [
+  332,
+  322
+ ],
+ "assets/controls/Carousel.webp": [
+  352,
+  232
+ ],
+ "assets/controls/CheckBox.webp": [
+  212,
+  60
+ ],
+ "assets/controls/CheckBox3.webp": [
+  212,
+  60
+ ],
+ "assets/controls/Chip.webp": [
+  122,
+  62
+ ],
+ "assets/controls/CodeEditor.webp": [
+  412,
+  252
+ ],
+ "assets/controls/ColorPicker.webp": [
+  332,
+  172
+ ],
+ "assets/controls/Combobox.webp": [
+  252,
+  68
+ ],
+ "assets/controls/CommandPalette.webp": [
+  392,
+  332
+ ],
+ "assets/controls/ContextMenu.webp": [
+  212,
+  192
+ ],
+ "assets/controls/DataTable.webp": [
+  392,
+  282
+ ],
+ "assets/controls/DatePicker.webp": [
+  212,
+  68
+ ],
+ "assets/controls/DateRange.webp": [
+  312,
+  332
+ ],
+ "assets/controls/Dialog.webp": [
+  332,
+  192
+ ],
+ "assets/controls/DiffView.webp": [
+  352,
+  192
+ ],
+ "assets/controls/Divider.webp": [
+  232,
+  33
+ ],
+ "assets/controls/Dock.webp": [
+  452,
+  272
+ ],
+ "assets/controls/DonutChart.webp": [
+  332,
+  162
+ ],
+ "assets/controls/DragList.webp": [
+  332,
+  312
+ ],
+ "assets/controls/EmojiPicker.webp": [
+  352,
+  352
+ ],
+ "assets/controls/EmptyState.webp": [
+  332,
+  232
+ ],
+ "assets/controls/Hero.webp": [
+  412,
+  232
+ ],
+ "assets/controls/HoverCard.webp": [
+  152,
+  60
+ ],
+ "assets/controls/Image.webp": [
+  152,
+  122
+ ],
+ "assets/controls/Input.webp": [
+  252,
+  68
+ ],
+ "assets/controls/Kbd.webp": [
+  76,
+  54
+ ],
+ "assets/controls/Label.webp": [
+  152,
+  56
+ ],
+ "assets/controls/LineChart.webp": [
+  332,
+  212
+ ],
+ "assets/controls/Link.webp": [
+  152,
+  56
+ ],
+ "assets/controls/ListBox.webp": [
+  232,
+  172
+ ],
+ "assets/controls/ListView.webp": [
+  352,
+  262
+ ],
+ "assets/controls/Markdown.webp": [
+  352,
+  232
+ ],
+ "assets/controls/Menu.webp": [
+  142,
+  68
+ ],
+ "assets/controls/MenuBar.webp": [
+  432,
+  66
+ ],
+ "assets/controls/MultiBarChart.webp": [
+  332,
+  232
+ ],
+ "assets/controls/NavBar.webp": [
+  432,
+  80
+ ],
+ "assets/controls/NumberInput.webp": [
+  192,
+  68
+ ],
+ "assets/controls/OtpInput.webp": [
+  272,
+  80
+ ],
+ "assets/controls/PageStack.webp": [
+  332,
+  232
+ ],
+ "assets/controls/Pagination.webp": [
+  332,
+  64
+ ],
+ "assets/controls/Panel.webp": [
+  192,
+  132
+ ],
+ "assets/controls/Password.webp": [
+  252,
+  68
+ ],
+ "assets/controls/PieChart.webp": [
+  332,
+  162
+ ],
+ "assets/controls/Popover.webp": [
+  292,
+  122
+ ],
+ "assets/controls/ProgressBar.webp": [
+  232,
+  40
+ ],
+ "assets/controls/Radio.webp": [
+  192,
+  60
+ ],
+ "assets/controls/RangeSlider.webp": [
+  292,
+  122
+ ],
+ "assets/controls/Rating.webp": [
+  172,
+  60
+ ],
+ "assets/controls/RichEditor.webp": [
+  392,
+  252
+ ],
+ "assets/controls/ScatterChart.webp": [
+  332,
+  232
+ ],
+ "assets/controls/SearchBox.webp": [
+  252,
+  68
+ ],
+ "assets/controls/Segmented.webp": [
+  272,
+  64
+ ],
+ "assets/controls/Select.webp": [
+  232,
+  68
+ ],
+ "assets/controls/Sheet.webp": [
+  432,
+  252
+ ],
+ "assets/controls/ShortcutInput.webp": [
+  252,
+  68
+ ],
+ "assets/controls/Skeleton.webp": [
+  292,
+  92
+ ],
+ "assets/controls/Slider.webp": [
+  232,
+  60
+ ],
+ "assets/controls/Sparkline.webp": [
+  142,
+  62
+ ],
+ "assets/controls/Spinner.webp": [
+  56,
+  56
+ ],
+ "assets/controls/SplitButton.webp": [
+  172,
+  68
+ ],
+ "assets/controls/SplitView.webp": [
+  432,
+  272
+ ],
+ "assets/controls/Splitter.webp": [
+  392,
+  192
+ ],
+ "assets/controls/Stat.webp": [
+  172,
+  122
+ ],
+ "assets/controls/StatusBadge.webp": [
+  112,
+  54
+ ],
+ "assets/controls/Steps.webp": [
+  352,
+  60
+ ],
+ "assets/controls/Switch.webp": [
+  212,
+  64
+ ],
+ "assets/controls/Table.webp": [
+  352,
+  212
+ ],
+ "assets/controls/Tabs.webp": [
+  332,
+  70
+ ],
+ "assets/controls/TagInput.webp": [
+  332,
+  112
+ ],
+ "assets/controls/Terminal.webp": [
+  412,
+  252
+ ],
+ "assets/controls/TextArea.webp": [
+  272,
+  132
+ ],
+ "assets/controls/TimeField.webp": [
+  272,
+  68
+ ],
+ "assets/controls/Timeline.webp": [
+  312,
+  192
+ ],
+ "assets/controls/TitleBar.webp": [
+  432,
+  70
+ ],
+ "assets/controls/Toast.webp": [
+  232,
+  68
+ ],
+ "assets/controls/Toggle.webp": [
+  152,
+  68
+ ],
+ "assets/controls/ToggleGroup.webp": [
+  292,
+  66
+ ],
+ "assets/controls/Toolbar.webp": [
+  332,
+  72
+ ],
+ "assets/controls/Tooltip.webp": [
+  172,
+  58
+ ],
+ "assets/controls/TreeTable.webp": [
+  372,
+  252
+ ],
+ "assets/controls/TreeView.webp": [
+  252,
+  232
+ ],
+ "assets/controls/TuiAlarmBanner.webp": [
+  540,
+  60
+ ],
+ "assets/controls/TuiBarChart.webp": [
+  400,
+  240
+ ],
+ "assets/controls/TuiBigText.webp": [
+  240,
+  100
+ ],
+ "assets/controls/TuiButton.webp": [
+  140,
+  60
+ ],
+ "assets/controls/TuiCalendar.webp": [
+  280,
+  240
+ ],
+ "assets/controls/TuiCanvas.webp": [
+  340,
+  240
+ ],
+ "assets/controls/TuiChart.webp": [
+  440,
+  280
+ ],
+ "assets/controls/TuiCheckBox.webp": [
+  200,
+  60
+ ],
+ "assets/controls/TuiCollapsible.webp": [
+  340,
+  160
+ ],
+ "assets/controls/TuiComboBox.webp": [
+  200,
+  60
+ ],
+ "assets/controls/TuiDataGrid.webp": [
+  480,
+  220
+ ],
+ "assets/controls/TuiDateEdit.webp": [
+  180,
+  60
+ ],
+ "assets/controls/TuiEdit.webp": [
+  240,
+  60
+ ],
+ "assets/controls/TuiFilePicker.webp": [
+  340,
+  280
+ ],
+ "assets/controls/TuiGauge.webp": [
+  340,
+  60
+ ],
+ "assets/controls/TuiImage.webp": [
+  240,
+  200
+ ],
+ "assets/controls/TuiKeyHelp.webp": [
+  440,
+  60
+ ],
+ "assets/controls/TuiLabel.webp": [
+  160,
+  60
+ ],
+ "assets/controls/TuiLineGauge.webp": [
+  340,
+  60
+ ],
+ "assets/controls/TuiLink.webp": [
+  240,
+  60
+ ],
+ "assets/controls/TuiListBox.webp": [
+  240,
+  200
+ ],
+ "assets/controls/TuiLog.webp": [
+  440,
+  200
+ ],
+ "assets/controls/TuiMarkdown.webp": [
+  440,
+  240
+ ],
+ "assets/controls/TuiMaskedEdit.webp": [
+  220,
+  60
+ ],
+ "assets/controls/TuiMemo.webp": [
+  340,
+  160
+ ],
+ "assets/controls/TuiMenuBar.webp": [
+  840,
+  60
+ ],
+ "assets/controls/TuiMessageList.webp": [
+  540,
+  200
+ ],
+ "assets/controls/TuiNumberEdit.webp": [
+  160,
+  60
+ ],
+ "assets/controls/TuiPanel.webp": [
+  340,
+  200
+ ],
+ "assets/controls/TuiPieChart.webp": [
+  400,
+  240
+ ],
+ "assets/controls/TuiQrCode.webp": [
+  370,
+  380
+ ],
+ "assets/controls/TuiRadioGroup.webp": [
+  240,
+  140
+ ],
+ "assets/controls/TuiScrollBox.webp": [
+  340,
+  200
+ ],
+ "assets/controls/TuiScrollbar.webp": [
+  50,
+  200
+ ],
+ "assets/controls/TuiSlider.webp": [
+  280,
+  60
+ ],
+ "assets/controls/TuiSparkline.webp": [
+  340,
+  100
+ ],
+ "assets/controls/TuiSpinner.webp": [
+  240,
+  60
+ ],
+ "assets/controls/TuiSplitPane.webp": [
+  440,
+  240
+ ],
+ "assets/controls/TuiStatusBar.webp": [
+  840,
+  60
+ ],
+ "assets/controls/TuiStatusDot.webp": [
+  200,
+  60
+ ],
+ "assets/controls/TuiSwitch.webp": [
+  200,
+  60
+ ],
+ "assets/controls/TuiTabSheet.webp": [
+  520,
+  260
+ ],
+ "assets/controls/TuiTable.webp": [
+  440,
+  200
+ ],
+ "assets/controls/TuiTabs.webp": [
+  540,
+  320
+ ],
+ "assets/controls/TuiTerminal.webp": [
+  440,
+  200
+ ],
+ "assets/controls/TuiTree.webp": [
+  280,
+  240
+ ],
+ "assets/controls/Video.webp": [
+  352,
+  212
+ ],
+ "assets/controls/VirtualList.webp": [
+  312,
+  332
+ ],
+ "assets/controls/WebView.webp": [
+  352,
+  272
+ ],
+ "assets/shots/agent-ide.webp": [
+  1354,
+  797
+ ],
+ "assets/shots/agent-pane.webp": [
+  1354,
+  196
+ ],
+ "assets/shots/code-completion.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/code-editor.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/code-generated-host.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/code-generated.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/code-snippet.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/designer-menus-components.webp": [
+  367,
+  567
+ ],
+ "assets/shots/designer-nonvisual.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/designer-phone-landscape.webp": [
+  367,
+  567
+ ],
+ "assets/shots/designer-phone.webp": [
+  367,
+  567
+ ],
+ "assets/shots/designer-taborder.webp": [
+  367,
+  567
+ ],
+ "assets/shots/designer-toolbar.webp": [
+  367,
+  567
+ ],
+ "assets/shots/dlg-about.webp": [
+  460,
+  240
+ ],
+ "assets/shots/dlg-command-palette.webp": [
+  620,
+  420
+ ],
+ "assets/shots/dlg-forms.webp": [
+  620,
+  420
+ ],
+ "assets/shots/dlg-new-project-code.webp": [
+  1040,
+  720
+ ],
+ "assets/shots/dlg-new-project-samples.webp": [
+  1040,
+  720
+ ],
+ "assets/shots/dlg-new-project-tui.webp": [
+  1040,
+  720
+ ],
+ "assets/shots/dlg-new-project.webp": [
+  1040,
+  720
+ ],
+ "assets/shots/dlg-project-options-application.webp": [
+  691,
+  859
+ ],
+ "assets/shots/dlg-project-options-targets.webp": [
+  691,
+  859
+ ],
+ "assets/shots/dlg-settings-general.webp": [
+  640,
+  720
+ ],
+ "assets/shots/dlg-tab-order.webp": [
+  360,
+  420
+ ],
+ "assets/shots/edit-date.webp": [
+  358,
+  304
+ ],
+ "assets/shots/edit-list-columns.webp": [
+  815,
+  480
+ ],
+ "assets/shots/edit-menu-items.webp": [
+  815,
+  480
+ ],
+ "assets/shots/edit-shortcut.webp": [
+  204,
+  144
+ ],
+ "assets/shots/edit-table-rows.webp": [
+  912,
+  480
+ ],
+ "assets/shots/edit-text-value.webp": [
+  680,
+  480
+ ],
+ "assets/shots/edit-time.webp": [
+  204,
+  114
+ ],
+ "assets/shots/edit-tree-items.webp": [
+  679,
+  460
+ ],
+ "assets/shots/ide-overview.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/ide-selected.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/inspector-mainmenu.webp": [
+  300,
+  567
+ ],
+ "assets/shots/inspector-popupmenu.webp": [
+  300,
+  567
+ ],
+ "assets/shots/inspector-table.webp": [
+  300,
+  567
+ ],
+ "assets/shots/inspector-timer-events.webp": [
+  300,
+  567
+ ],
+ "assets/shots/inspector-timer.webp": [
+  300,
+  567
+ ],
+ "assets/shots/menu-edit.webp": [
+  225,
+  184
+ ],
+ "assets/shots/menu-editor-popup.webp": [
+  700,
+  360
+ ],
+ "assets/shots/menu-editor.webp": [
+  700,
+  420
+ ],
+ "assets/shots/menu-file-new.webp": [
+  248,
+  62
+ ],
+ "assets/shots/menu-file.webp": [
+  262,
+  245
+ ],
+ "assets/shots/menu-help.webp": [
+  192,
+  36
+ ],
+ "assets/shots/menu-project-deploy.webp": [
+  314,
+  36
+ ],
+ "assets/shots/menu-project.webp": [
+  235,
+  193
+ ],
+ "assets/shots/menu-run.webp": [
+  324,
+  262
+ ],
+ "assets/shots/menu-search.webp": [
+  158,
+  114
+ ],
+ "assets/shots/menu-tools.webp": [
+  180,
+  36
+ ],
+ "assets/shots/menu-view.webp": [
+  256,
+  297
+ ],
+ "assets/shots/p-gallery.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/palette-basic.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-data.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-dates.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-feedback.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-inputs.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-layout.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-lists.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-media.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-menus.webp": [
+  300,
+  320
+ ],
+ "assets/shots/palette-tui.webp": [
+  300,
+  258
+ ],
+ "assets/shots/pane-debug.webp": [
+  1354,
+  760
+ ],
+ "assets/shots/pane-designer.webp": [
+  367,
+  567
+ ],
+ "assets/shots/pane-find.webp": [
+  1354,
+  797
+ ],
+ "assets/shots/pane-inspector-events.webp": [
+  300,
+  567
+ ],
+ "assets/shots/pane-inspector.webp": [
+  300,
+  567
+ ],
+ "assets/shots/pane-output.webp": [
+  1354,
+  797
+ ],
+ "assets/shots/pane-palette.webp": [
+  1200,
+  109
+ ],
+ "assets/shots/pane-projects.webp": [
+  200,
+  280
+ ],
+ "assets/shots/pane-terminal.webp": [
+  1354,
+  760
+ ],
+ "assets/shots/run-cell_gallery.webp": [
+  1100,
+  760
+ ],
+ "assets/shots/run-showcase.webp": [
+  420,
+  820
+ ],
+ "assets/shots/target-list.webp": [
+  273,
+  194
+ ],
+ "assets/shots/tui-gallery-design.webp": [
+  367,
+  567
+ ],
+ "assets/shots/tui-gallery.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tui-installer-design.webp": [
+  367,
+  567
+ ],
+ "assets/shots/tui-installer.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tui-mail-design.webp": [
+  367,
+  567
+ ],
+ "assets/shots/tui-sysmon-design.webp": [
+  367,
+  567
+ ],
+ "assets/shots/tui-sysmon.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tut-1-new.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tut-2-form.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tut-3-slider.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tut-4-placed.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tut-5-events.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/tut-6-code.webp": [
+  1200,
+  760
+ ],
+ "assets/shots/web-gallery.webp": [
+  1100,
+  800
+ ]
+}

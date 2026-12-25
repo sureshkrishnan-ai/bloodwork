@@ -1,0 +1,174 @@
+namespace gym
+
+// A starter plan (Push / Pull / Legs / Conditioning on Monday, Wednesday, Friday and Saturday) and demo data: eight
+// weeks of workouts made by the engine itself (each session planned from the ones before, the lifts sometimes
+// missed), body weight going down towards a goal. The demo is made of sample numbers only.
+
+fn item(ex: str, sets: i64, rmin: i64, rmax: i64, rest: i64, first_kg: f64) -> Item {
+    Item { ex: ex.clone(), sets, reps_min: rmin, reps_max: rmax, rest, first_kg }
+}
+
+/// The starter routines.
+pub fn starter_routines() -> Vec<Routine> {
+    let push = Routine { name: "Push", rule: "linear" }
+    push.items.push(item("Barbell_Bench_Press_-_Medium_Grip", 3, 5, 5, 150, 60.0))
+    push.items.push(item("Standing_Military_Press", 3, 6, 6, 120, 37.5))
+    let idp = item("Incline_Dumbbell_Press", 3, 8, 12, 90, 20.0)
+    idp.rule = "double"
+    idp.inc = 2.0
+    push.items.push(idp)
+    let lat = item("Side_Lateral_Raise", 3, 12, 15, 75, 8.0)
+    lat.rule = "double"
+    lat.inc = 1.0
+    push.items.push(lat)
+    let tri = item("Triceps_Pushdown_-_Rope_Attachment", 3, 10, 15, 75, 20.0)
+    tri.rule = "double"
+    push.items.push(tri)
+
+    let pull = Routine { name: "Pull", rule: "greyskull" }
+    pull.items.push(item("Barbell_Deadlift", 1, 5, 5, 180, 100.0))
+    pull.items.push(item("Bent_Over_Barbell_Row", 3, 5, 5, 120, 55.0))
+    pull.items.push(item("Pullups", 3, 6, 6, 120, 0.0))
+    let face = item("Face_Pull", 3, 12, 15, 60, 15.0)
+    face.rule = "double"
+    pull.items.push(face)
+    let curl = item("Hammer_Curls", 3, 8, 12, 60, 12.0)
+    curl.rule = "double"
+    curl.inc = 2.0
+    pull.items.push(curl)
+
+    let legs = Routine { name: "Legs", rule: "linear" }
+    legs.items.push(item("Barbell_Squat", 3, 5, 5, 180, 80.0))
+    legs.items.push(item("Romanian_Deadlift", 3, 8, 8, 120, 60.0))
+    let press = item("Leg_Press", 3, 10, 15, 90, 120.0)
+    press.rule = "double"
+    press.inc = 10.0
+    legs.items.push(press)
+    let calf = item("Standing_Calf_Raises", 3, 12, 15, 60, 40.0)
+    calf.rule = "double"
+    calf.inc = 5.0
+    legs.items.push(calf)
+    let plank = item("Plank", 3, 0, 0, 60, 0.0)
+    plank.kind = "timed"
+    plank.secs = 45
+    plank.rule = "add_time"
+    legs.items.push(plank)
+
+    let cond = Routine { name: "Conditioning", rule: "manual" }
+    let run = item("Running_Treadmill", 1, 0, 0, 0, 0.0)
+    run.kind = "cardio"
+    run.secs = 1500
+    cond.items.push(run)
+    let carry = item("Farmers_Walk", 3, 0, 0, 90, 24.0)
+    carry.kind = "timed"
+    carry.secs = 40
+    carry.rule = "add_time"
+    cond.items.push(carry)
+    cond.items.push(item("Hanging_Leg_Raise", 3, 10, 10, 60, 0.0))
+    [push, pull, legs, cond]
+}
+
+/// Adds the starter routines and puts them on Monday, Wednesday, Friday and Saturday.
+pub fn Db.add_starter_plan(mut db: Db) {
+    let ids = Vec.new<i64>()
+    for r in starter_routines() {
+        let x = r.clone()
+        x.id = db.next_id
+        db.next_id = db.next_id + 1
+        ids.push(x.id)
+        db.routines.push(x)
+    }
+    db.week = [ids[0], 0, ids[1], 0, ids[2], ids[3], 0]
+}
+
+/// A new, empty database with the starter plan (the first start: "Start fresh").
+pub fn fresh_db(unit: str) -> Db {
+    let db = Db { ready: true }
+    db.prefs.unit = unit.clone()
+    db.prefs.bar_kg = if unit == "lb" { 45.0 * KG_PER_LB } else { 20.0 }
+    db.add_starter_plan()
+    db
+}
+
+/// The demo: the starter plan and `weeks` weeks of workouts up to the day before `today`, body weight from 84 kg
+/// towards a goal of 79 kg, a few measurements.
+pub fn demo_db(today: i64, weeks: i64, unit: str) -> Db {
+    let db = fresh_db(unit)
+    db.prefs.name = "Alex"
+    db.prefs.height_cm = 178.0
+    db.prefs.goal_kg = 79.0
+    db.prefs.week_goal = 3
+    let rng = 11400714819323198485u64
+    let start = monday_of(today) - 7 * weeks
+    let bw = 84.0
+    let d = start
+    while d < today {
+        let rid = db.week[weekday(d).to_u64()]
+        rng = rnd_next(rng)
+        // now and then a session is skipped
+        if rid != 0 && rnd_unit(rng) > 0.12 {
+            rng = rnd_next(rng)
+            let began = d * 86400 + 18 * 3600 + (rnd_unit(rng) * 1800.0).to_i64()
+            rng = demo_session(mut db, rid, began, bw, rng, (d - start) / 7)
+        }
+        if weekday(d) == 0 || weekday(d) == 3 {
+            rng = rnd_next(rng)
+            bw = bw - 0.18 + rnd_unit(rng) * 0.2
+            let m = Measure { day: d, kg: std.f64.round(bw * 10.0) / 10.0 }
+            if weekday(d) == 0 && ((d - start) / 7) % 2 == 0 {
+                m.waist = std.f64.round((92.0 - (d - start).to_f64() * 0.05) * 10.0) / 10.0
+                m.chest = 104.0
+                m.arm = std.f64.round((36.0 + (d - start).to_f64() * 0.01) * 10.0) / 10.0
+                m.thigh = 58.5
+                m.fat = std.f64.round((21.0 - (d - start).to_f64() * 0.04) * 10.0) / 10.0
+            }
+            db.add_measure(m)
+        }
+        d = d + 1
+    }
+    db
+}
+
+/// One demo workout: planned by the engine, lifted with a strength that grows week by week (`week`), finished.
+fn demo_session(mut db: Db, rid: i64, began: i64, bw: f64, seed: u64, week: i64) -> u64 {
+    let rng = seed
+    let wi = db.start_workout(rid, began, std.f64.round(bw * 10.0) / 10.0).to_u64()
+    let t = began
+    for si in 0..db.workouts[wi].sets.len() {
+        let s = db.workouts[wi].sets[si].clone()
+        rng = rnd_next(rng)
+        t = t + 70 + (rnd_unit(rng) * 80.0).to_i64()
+        if s.kind == "cardio" {
+            let secs = (if s.tsecs > 0 { s.tsecs } else { 1500 }) + (rnd_unit(rng) * 180.0).to_i64() - 60
+            db.workouts[wi].sets[si].secs = secs
+            db.workouts[wi].sets[si].km = std.f64.round(secs.to_f64() / 3600.0 * (9.4 + rnd_unit(rng)) * 100.0) / 100.0
+            t = t + secs
+        } else if s.kind == "timed" {
+            let want = if s.tsecs > 0 { s.tsecs } else { 30 }
+            db.workouts[wi].sets[si].secs = if rnd_unit(rng) < 0.8 { want } else { want - 3 - (rnd_unit(rng) * 6.0).to_i64() }
+        } else {
+            let ex = exercise(db, s.ex)
+            let kg = if s.kg <= 0.0 && !bodyweight(ex) { 20.0 } else { s.kg }
+            // what the lifter can do this week: 10 % over the first load, plus about 1 % a week
+            let base = first_kg_of(db, rid, s.ex)
+            let cap = (if base > 0.0 { base } else { kg }) * (1.10 + 0.011 * week.to_f64()) * (0.965 + rnd_unit(rng) * 0.07)
+            let reps = if s.treps > 0 { s.treps } else { 5 }
+            if kg > 0.0 && kg > cap { reps = reps - 1 - (rnd_unit(rng) * 2.0).to_i64(); if reps < 1 { reps = 1 } }
+            else if s.amrap && kg > 0.0 { reps = reps + ((cap - kg) / cap * 40.0).to_i64() }
+            else if kg <= 0.0 && rnd_unit(rng) < 0.3 { reps = reps + 1 }
+            db.workouts[wi].sets[si].kg = kg
+            db.workouts[wi].sets[si].reps = reps
+        }
+        db.workouts[wi].sets[si].done = true
+    }
+    rng = rnd_next(rng)
+    let _ = db.finish(wi, t + 120 + (rnd_unit(rng) * 360.0).to_i64())
+    rng
+}
+
+fn first_kg_of(db: Db, rid: i64, ex: str) -> f64 {
+    let i = db.routine_at(rid)
+    if i < 0 { return 0.0 }
+    for it in db.routines[i.to_u64()].items { if it.ex == ex { return it.first_kg } }
+    0.0
+}

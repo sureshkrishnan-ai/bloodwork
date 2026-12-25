@@ -1,0 +1,147 @@
+# Builds the Gym sample project (projects/gym) for macOS on a GitHub-hosted Mac and uploads Gym.app, a screenshot
+# of its first screen and the build log as artifacts. Blood's macOS build is Apple silicon (macos-arm64), so the
+# job runs on an arm64 runner. It needs the Bloodcell repository beside this one: by default
+# <owner>/bloodcell; set the repository variable BLOODCELL_REPO (owner/name) to use another.
+#
+# Run it from the Actions tab (workflow_dispatch) or by pushing a change under projects/gym.
+name: Gym for macOS
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "projects/gym/**"
+      - ".github/workflows/gym-macos.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      BLOOD_VERSION: "0.0.22"
+      BLOODCELL_REPO: ${{ vars.BLOODCELL_REPO || format('{0}/bloodcell', github.repository_owner) }}
+    steps:
+      - name: Check out Bloodwork
+        uses: actions/checkout@v4
+        with:
+          path: bloodwork
+
+      - name: Check out Bloodcell
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.BLOODCELL_REPO }}
+          path: bloodcell
+
+      - name: Install Blood ${{ env.BLOOD_VERSION }} (macos-arm64, checksum verified)
+        run: |
+          set -eu
+          base="https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION"
+          archive="blood-$BLOOD_VERSION-macos-arm64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/blood-dl" "$HOME/.local/blood"
+          cd "$RUNNER_TEMP/blood-dl"
+          curl -fsSL "$base/$archive" -o "$archive"
+          curl -fsSL "$base/SHA256SUMS.txt" -o SHA256SUMS.txt
+          grep "  $archive\$" SHA256SUMS.txt > archive.sha256
+          shasum -a 256 -c archive.sha256
+          tar -xzf "$archive" -C "$HOME/.local/blood"
+          test -x "$HOME/.local/blood/blood"
+          echo "$HOME/.local/blood" >> "$GITHUB_PATH"
+
+      - name: Workspace (Bloodcell + the Gym project)
+        run: |
+          set -eu
+          blood --version
+          cat > workspace.blood <<'EOF'
+          /// CI workspace: Bloodcell and the Gym sample (it depends on Bloodcell by path: ../../../bloodcell).
+          Workspace {
+              members: ["bloodcell", "bloodwork/projects/gym"]
+          }
+          EOF
+          blood pkg lock
+
+      - name: Logic tests (blood test)
+        working-directory: bloodwork/projects/gym
+        run: blood test gym_tests.blood 2>&1 | tee "$RUNNER_TEMP/test.log"
+
+      - name: Build (blood build --release)
+        working-directory: bloodwork/projects/gym
+        run: |
+          set -o pipefail
+          ulimit -s unlimited || ulimit -s 65520 || true
+          blood build --release -o build/gym 2>&1 | tee "$RUNNER_TEMP/build.log"
+          file build/gym
+          ls -l build/gym
+
+      - name: Gym.app
+        working-directory: bloodwork/projects/gym
+        run: |
+          set -eu
+          app=build/Gym.app
+          rm -rf "$app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp build/gym "$app/Contents/MacOS/gym-bin"
+          cp -R assets "$app/Contents/Resources/assets"
+          # the host reads pictures from ./assets: start in Resources
+          cat > "$app/Contents/MacOS/Gym" <<'EOF'
+          #!/bin/sh
+          here="$(cd "$(dirname "$0")" && pwd)"
+          cd "$here/../Resources" && exec "$here/gym-bin" "$@"
+          EOF
+          chmod +x "$app/Contents/MacOS/Gym" "$app/Contents/MacOS/gym-bin"
+          cat > "$app/Contents/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Gym</string>
+            <key>CFBundleDisplayName</key><string>Gym</string>
+            <key>CFBundleIdentifier</key><string>dev.bloodcell.gym</string>
+            <key>CFBundleVersion</key><string>0.1.0</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleExecutable</key><string>Gym</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>LSMinimumSystemVersion</key><string>15.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+          # ad-hoc signature (Apple silicon runs only signed code; this is not a Developer ID signature)
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --keepParent "$app" build/Gym-macos-arm64.zip
+          ls -l build/Gym-macos-arm64.zip
+
+      - name: Screenshot (demo data, light)
+        working-directory: bloodwork/projects/gym
+        run: |
+          set -u
+          data="$RUNNER_TEMP/gym-data"
+          mkdir -p "$data/gym"
+          # GYM_DEMO=1: the demo data (eight weeks of sample workouts), so the Today screen has something to show
+          GYM_DEMO=1 CELL_SCHEME=light BLOODCELL_DATA="$data" BLOODCELL_SIZE=1180x800 build/Gym.app/Contents/MacOS/Gym > "$RUNNER_TEMP/run.log" 2>&1 &
+          pid=$!
+          sleep 25
+          screencapture -x build/gym-macos.png || echo "screencapture failed"
+          kill "$pid" 2>/dev/null || true
+          ls -l build/gym-macos.png || true
+
+      - name: Upload Gym.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gym-macos-arm64
+          path: bloodwork/projects/gym/build/Gym-macos-arm64.zip
+          if-no-files-found: warn
+
+      - name: Upload screenshot and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-macos-screenshot-and-logs
+          path: |
+            bloodwork/projects/gym/build/gym-macos.png
+            ${{ runner.temp }}/test.log
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/run.log
+          if-no-files-found: warn

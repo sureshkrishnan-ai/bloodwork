@@ -1,0 +1,141 @@
+namespace tui_installer
+
+/// Your own data for MainForm: the form keeps it in `frmMain.data`.
+pub struct MainFormData {
+    progress: i64 = 0
+}
+
+priv fn titles() -> Vec<str> {
+    ["Language", "Keyboard", "Network", "Storage", "Profile", "SSH", "Summary", "Installing", "Done"]
+}
+priv fn first_field(p: i64) -> str {
+    match p { 0 => "lbLang", 1 => "lbLayout", 2 => "rgNet", 3 => "rgLayout", 4 => "edtName", 5 => "chkSsh", 6 => "btnNext", _ => "btnNext" }
+}
+
+/// Shows page `p` of the wizard and says where we are.
+fn go(mut frmMain: MainForm, p: i64) {
+    frmMain.ui.set_index("wiz", p)
+    let t = titles()
+    let n = p+1
+    let title = t[p.to_u64()].clone()
+    frmMain.ui.set_text("header", "Bloodcell OS installer|Step $n of 9: $title")
+    frmMain.ui.set_enabled("btnBack", p > 0 && p < 7)
+    frmMain.ui.set_enabled("btnNext", p != 7)
+    frmMain.ui.set_text("btnNext", if p == 6 { "Install" } else if p == 8 { "Reboot" } else { "Next" })
+    frmMain.ui.set_focus(first_field(p))
+}
+
+/// btnNext.on_click
+fn btnNext_click(mut frmMain: MainForm) {
+    let p = frmMain.ui.index("wiz")
+    if p == 4 && !profile_ok(mut frmMain) { return }
+    if p == 5 { summary(mut frmMain) }
+    if p == 6 { frmMain.ui.show("dlgErase"); return }
+    if p == 8 { frmMain.close(); return }
+    go(mut frmMain, p+1)
+}
+
+/// btnBack.on_click
+fn btnBack_click(mut frmMain: MainForm) {
+    let p = frmMain.ui.index("wiz")
+    if p > 0 { go(mut frmMain, p-1) }
+}
+
+/// The profile page's checks: a name, a username, matching passwords.
+fn profile_ok(mut frmMain: MainForm) -> bool {
+    let err = if frmMain.ui.text("edtName").is_empty() { "Please enter your name." }
+        else if frmMain.ui.text("edtUser").is_empty() { "Please pick a username." }
+        else if frmMain.ui.text("edtPw").is_empty() { "Please choose a password." }
+        else if frmMain.ui.text("edtPw") != frmMain.ui.text("edtPw2") { "The passwords do not match." }
+        else { "" }
+    frmMain.ui.set_text("lblUserErr", err)
+    err.is_empty()
+}
+
+/// Fills the summary page from the answers.
+fn summary(mut frmMain: MainForm) {
+    let lang = frmMain.ui.item("lbLang")
+    let layout = frmMain.ui.item("lbLayout")
+    let variant = frmMain.ui.item("lbVariant")
+    let net = frmMain.ui.item("rgNet")
+    let disk = frmMain.ui.item("tblDisks").split("|")[0].trim()
+    let lvm = if frmMain.ui.checked("chkLvm") { "LVM" } else { "plain partitions" }
+    let luks = if frmMain.ui.checked("chkLuks") { ", encrypted (LUKS)" } else { "" }
+    let user = frmMain.ui.text("edtUser")
+    let host = frmMain.ui.text("edtHost")
+    let ssh = if frmMain.ui.checked("chkSsh") { "OpenSSH server" } else { "no SSH server" }
+    let md = "# Ready to install\n\nPlease check what will happen:\n\n"
+    md.push("- **Language:** $lang\n- **Keyboard:** $layout ($variant)\n- **Network:** $net\n")
+    md.push("- **Disk:** $disk, whole disk, $lvm$luks\n- **User:** $user on $host\n- **Remote access:** $ssh\n\n")
+    md.push("> All data on `$disk` will be erased.\n\nPress **Install** to begin, or **Back** to change something.")
+    frmMain.ui.set_text("mdSummary", md)
+}
+
+/// dlgErase.on_close
+fn dlgErase_close(mut frmMain: MainForm, arg: str) {
+    if arg != "ok" { return }
+    go(mut frmMain, 7)
+    frmMain.data.progress = 0
+    frmMain.ui.log("logInstall", "INFO starting the installation (dry run)")
+    frmMain.ui.set_timer("tmr", true, 120)
+}
+
+priv fn step_text(p: i64) -> str {
+    match p {
+        2 => "INFO partitioning /dev/nvme0n1"
+        12 => "INFO creating LVM volume group vg0"
+        20 => "INFO formatting / as ext4"
+        30 => "INFO copying the base system"
+        55 => "INFO installing the kernel"
+        65 => "INFO configuring the network"
+        72 => "INFO creating the user"
+        80 => "WARN no mirror answered quickly: using the default one"
+        88 => "INFO installing the boot loader"
+        96 => "INFO cleaning up"
+        _ => ""
+    }
+}
+
+/// tmr.on_timer: the (pretend) installation moves on
+fn tmr_timer(mut frmMain: MainForm) {
+    frmMain.data.progress += 2
+    let p = frmMain.data.progress
+    frmMain.ui.set_value("gInstall", p)
+    let s = step_text(p)
+    if !s.is_empty() {
+        frmMain.ui.log("logInstall", s)
+        frmMain.ui.set_text("lblStep", s.replace("INFO ", "").replace("WARN ", ""))
+    }
+    if p >= 100 {
+        frmMain.ui.set_timer("tmr", false, 0)
+        frmMain.ui.log("logInstall", "OK installation complete")
+        frmMain.ui.set_checked("spin", false)
+        go(mut frmMain, 8)
+    }
+}
+
+/// rgNet.on_change: manual addresses only for Manual
+fn rgNet_change(mut frmMain: MainForm) {
+    let manual = frmMain.ui.index("rgNet") == 1
+    frmMain.ui.set_enabled("edtAddr", manual)
+    frmMain.ui.set_enabled("edtGw", manual)
+    frmMain.ui.set_enabled("edtDns", manual)
+}
+
+/// chkLuks.on_change: the passphrase field shows with encryption
+fn chkLuks_change(mut frmMain: MainForm) {
+    let on = frmMain.ui.checked("chkLuks")
+    frmMain.ui.set_visible("lblLuks", on)
+    frmMain.ui.set_visible("edtLuks", on)
+}
+
+/// lbLang.on_select
+fn lbLang_select(mut frmMain: MainForm) {
+    let l = frmMain.ui.item("lbLang")
+    frmMain.ui.toast("Language: $l")
+}
+
+/// MainForm.on_key: Esc leaves the installer
+fn form_key(mut frmMain: MainForm, arg: str) {
+    if arg == "Esc" { frmMain.close() }
+}

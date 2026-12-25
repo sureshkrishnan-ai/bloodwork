@@ -1,0 +1,382 @@
+namespace system_settings
+
+// The system layer with canned tool outputs, and every change the app makes, run in fake mode: the exact command
+// lines are asserted. Nothing here runs a real tool (TestFake answers instead of std.sys.Process).
+
+const TEST_DIR: str = "/tmp/cell-settings-fake-test"
+
+const NMCLI_DEVICES: str = "GENERAL.DEVICE:eth0\nGENERAL.TYPE:ethernet\nGENERAL.STATE:100 (connected)\nGENERAL.CONNECTION:Wired connection 1\nIP4.ADDRESS[1]:192.0.2.10/24\nIP4.GATEWAY:192.0.2.1\nIP4.DNS[1]:192.0.2.1\nIP4.DNS[2]:198.51.100.53\n\nGENERAL.DEVICE:wlan0\nGENERAL.TYPE:wifi\nGENERAL.STATE:30 (disconnected)\nGENERAL.CONNECTION:\nIP4.GATEWAY:\n\nGENERAL.DEVICE:lo\nGENERAL.TYPE:loopback\nGENERAL.STATE:100 (connected (externally))\nGENERAL.CONNECTION:lo\nIP4.ADDRESS[1]:127.0.0.1/8\n"
+const NMCLI_WIFI: str = "*:HomeNet:82:WPA2\n:Cafe\\: Free:40:\n:HomeNet:30:WPA2\n::20:WPA2\n:Office 5G:61:WPA3\n"
+const PACTL_SINKS: str = "Sink #61\n\tState: SUSPENDED\n\tName: alsa_output.analog-stereo\n\tDescription: Built-in Audio Analog Stereo\n\tMute: no\n\tVolume: front-left: 45875 / 70% / -9.29 dB,   front-right: 45875 / 70% / -9.29 dB\n\nSink #70\n\tName: bluez_output.headset\n\tDescription: Headset\n\tMute: yes\n\tVolume: front-left: 32768 / 50% / -18.06 dB\n"
+const PACTL_SOURCES: str = "Source #62\n\tName: alsa_output.analog-stereo.monitor\n\tDescription: Monitor of Built-in Audio\n\tMute: no\n\tVolume: front-left: 65536 / 100% / 0.00 dB\n\nSource #63\n\tName: alsa_input.analog-stereo\n\tDescription: Built-in Microphone\n\tMute: no\n\tVolume: front-left: 52429 / 80% / -5.81 dB\n"
+const BT_SHOW: str = "Controller 00:11:22:33:44:55 (public)\n\tName: test-box\n\tAlias: test-box\n\tPowered: yes\n\tDiscoverable: no\n\tPairable: yes\n"
+const BT_ALL: str = "Device AA:BB:CC:DD:EE:01 Keyboard K1\nDevice AA:BB:CC:DD:EE:02 Speaker\n"
+const BT_PAIRED: str = "Device AA:BB:CC:DD:EE:01 Keyboard K1\n"
+const BT_CONN: str = "Device AA:BB:CC:DD:EE:01 Keyboard K1\n"
+const TIME_SHOW: str = "Timezone=Europe/London\nLocalRTC=no\nCanNTP=yes\nNTP=yes\nNTPSynchronized=yes\nTimeUSec=Fri 2026-12-25 08:22:32 GMT\n"
+const PROFILES: str = "  performance:\n    CpuDriver:\tintel_pstate\n    Degraded:   no\n\n* balanced:\n    CpuDriver:\tintel_pstate\n    PlatformDriver:\tplaceholder\n\n  power-saver:\n    CpuDriver:\tintel_pstate\n"
+
+test "nmcli: devices, Wi-Fi networks and escaped colons" {
+    let d = parse_devices(NMCLI_DEVICES)
+    assert d.len() == 3
+    assert d[0].name == "eth0" && d[0].kind == "ethernet" && d[0].state == "connected" && d[0].conn == "Wired connection 1"
+    assert d[0].ip == "192.0.2.10/24" && d[0].gateway == "192.0.2.1" && d[0].dns == "192.0.2.1, 198.51.100.53"
+    assert d[1].state == "disconnected" && d[2].state == "connected (externally)"
+    let w = parse_wifi(NMCLI_WIFI)
+    assert w.len() == 3
+    assert w[0].ssid == "HomeNet" && w[0].active && w[0].signal == 82 && w[0].security == "WPA2"
+    assert w[1].ssid == "Cafe: Free" && w[1].security == "" && !w[1].active
+    assert w[2].ssid == "Office 5G" && w[2].signal == 61
+}
+
+test "pactl: outputs and inputs, monitors left out" {
+    let o = parse_pactl(PACTL_SINKS)
+    assert o.len() == 2
+    assert o[0].name == "alsa_output.analog-stereo" && o[0].desc == "Built-in Audio Analog Stereo" && o[0].volume == 70 && !o[0].muted
+    assert o[1].muted && o[1].volume == 50
+    let i = parse_pactl(PACTL_SOURCES)
+    assert i.len() == 1 && i[0].name == "alsa_input.analog-stereo" && i[0].volume == 80
+    assert audio_current(o, "bluez_output.headset") == 1 && audio_current(o, "gone") == 0
+}
+
+test "bluetoothctl, timedatectl, powerprofilesctl, gsettings" {
+    let (name, powered, disc) = parse_bt_show(BT_SHOW)
+    assert name == "test-box" && powered && !disc
+    let y = Sys {}
+    y.texts.insert("bt_all", BT_ALL.clone())
+    y.texts.insert("bt_paired", BT_PAIRED.clone())
+    y.texts.insert("bt_conn", BT_CONN.clone())
+    let b = bt_list(y)
+    assert b.len() == 2 && b[0].name == "Keyboard K1" && b[0].paired && b[0].connected && !b[1].paired
+    assert parse_bt_devices("Device nonsense X\n").len() == 0
+    assert kv(TIME_SHOW, "Timezone") == "Europe/London" && kv(TIME_SHOW, "NTP") == "yes"
+    let p = parse_profiles(PROFILES)
+    assert p.len() == 3 && p[0] == "performance" && p[1] == "balanced" && p[2] == "power-saver"
+    assert unquote("'prefer-dark'\n") == "prefer-dark" && unquote("1.0") == "1.0"
+}
+
+test "files: people, processor, memory, disk, monitors, batteries" {
+    let people = parse_people("root:x:0:0:root:/root:/bin/bash\nada:x:1000:1000:Ada Example,,,:/home/ada:/bin/bash\nbob:x:1001:1001::/home/bob:/bin/zsh\nsvc:x:1002:1002::/var/svc:/usr/sbin/nologin\nnobody:x:65534:65534::/nonexistent:/bin/sh\n",
+                              "root:x:0:\nsudo:x:27:ada\nusers:x:100:ada,bob\n")
+    assert people.len() == 2 && people[0].login == "ada" && people[0].full == "Ada Example" && people[0].admin && !people[1].admin
+    let (cpu, n) = parse_cpu("processor\t: 0\nmodel name\t: Test CPU @ 2.00GHz\n\nprocessor\t: 1\nmodel name\t: Test CPU @ 2.00GHz\n")
+    assert cpu == "Test CPU @ 2.00GHz" && n == 2
+    assert meminfo("MemTotal:       16384 kB\nMemAvailable:    8192 kB\n", "MemAvailable") == 8388608.0
+    let (size, used, free) = parse_df("   1B-blocks         Used      Avail\n1000 600 400\n")
+    assert size == 1000.0 && used == 600.0 && free == 400.0
+    let sc = parse_screens("card0-DP-1\tdisconnected\n\u{1e}card0-HDMI-A-1\tconnected\n", "card0-DP-1\tdisabled\n\u{1e}card0-HDMI-A-1\tenabled\n", "card0-DP-1\t\u{1e}card0-HDMI-A-1\t1920x1080\n1280x720\n")
+    assert sc.len() == 2 && sc[1].name == "HDMI-A-1" && sc[1].connected && sc[1].enabled && sc[1].mode == "1920x1080" && sc[1].modes == 2
+    let (bats, mains) = parse_power("AC\tPOWER_SUPPLY_TYPE=Mains\nPOWER_SUPPLY_ONLINE=1\n\u{1e}BAT0\tPOWER_SUPPLY_TYPE=Battery\nPOWER_SUPPLY_STATUS=Charging\nPOWER_SUPPLY_CAPACITY=64\n\u{1e}hidpp_battery_0\tPOWER_SUPPLY_TYPE=Battery\nPOWER_SUPPLY_SCOPE=Device\nPOWER_SUPPLY_CAPACITY=90\n")
+    assert mains == 1 && bats.len() == 1 && bats[0].name == "BAT0" && bats[0].capacity == 64 && bats[0].status == "Charging"
+    assert uptime_text("93784.5 1000.0") == "1 day, 2 h"
+}
+
+test "checks: host names, addresses, Wi-Fi" {
+    assert hostname_ok("my-box2") && !hostname_ok("My Box") && !hostname_ok("-x") && !hostname_ok("")
+    assert mac_ok("AA:BB:cc:00:11:22") && !mac_ok("AA:BB:CC:00:11") && !mac_ok("AA-BB-CC-00-11-22")
+    assert word_ok("Europe/Paris") && !word_ok("--help") && !word_ok(" ")
+    assert ssid_ok("Cafe: Free") && !ssid_ok("") && !ssid_ok("-x")
+    assert wifi_password_ok("") && wifi_password_ok("12345678") && !wifi_password_ok("short")
+    assert tool_error("Error: Connection activation failed.\n", "") == "Connection activation failed."
+    assert command_line(["nmcli", "device", "wifi", "connect", "Cafe: Free"]) == "nmcli device wifi connect \"Cafe: Free\""
+    assert fake_name(["df", "-B1", "--output=size,used,avail", "/"]) == "df -B1 --output=size,used,avail %"
+}
+
+// ---------------------------------------------------------------------------------------------- the app's changes
+
+/// Settings on "Linux" with every page's reads answered from the canned outputs.
+fn live_app() -> Settings {
+    let s = Settings { live: true }
+    s.sys.texts.insert("devices", NMCLI_DEVICES.clone())
+    s.sys.texts.insert("radio", "enabled\n")
+    s.sys.texts.insert("wifi", NMCLI_WIFI.clone())
+    s.sys.texts.insert("bt_hw", "hci0\tDEVTYPE=host\n")
+    s.sys.texts.insert("bt_svc", "active\n")
+    s.sys.texts.insert("bt_show", BT_SHOW.clone())
+    s.sys.texts.insert("bt_all", BT_ALL.clone())
+    s.sys.texts.insert("bt_paired", BT_PAIRED.clone())
+    s.sys.texts.insert("bt_conn", BT_CONN.clone())
+    s.sys.texts.insert("sinks", PACTL_SINKS.clone())
+    s.sys.texts.insert("sources", PACTL_SOURCES.clone())
+    s.sys.texts.insert("def_sink", "alsa_output.analog-stereo\n")
+    s.sys.texts.insert("def_source", "alsa_input.analog-stereo\n")
+    s.sys.texts.insert("scheme", "'prefer-dark'\n")
+    s.sys.texts.insert("accent", "'blue'\n")
+    s.sys.texts.insert("anim", "true\n")
+    s.sys.texts.insert("preset", "'graphite'\n")
+    s.sys.texts.insert("time", TIME_SHOW.clone())
+    s.sys.texts.insert("clockfmt", "'12h'\n")
+    s.sys.texts.insert("zones", "Europe/London\nEurope/Paris\nAmerica/New_York\n")
+    s.sys.got.insert("zones", true)
+    s.sys.texts.insert("profiles", PROFILES.clone())
+    s.sys.texts.insert("profile", "balanced\n")
+    s
+}
+
+fn ev(kind: str, key: str) -> cell.Event { cell.Event { kind: kind.clone(), key: key.clone() } }
+fn chose(key: str, index: i64) -> cell.Event { cell.Event { kind: "choose", key: key.clone(), index } }
+fn typed(key: str, text: str) -> cell.Event { cell.Event { kind: "change", key: key.clone(), text: text.clone() } }
+
+/// The command lines the app asks to run now.
+fn asked(s: Settings) -> Vec<str> {
+    let out = Vec.new<str>()
+    for a in s.acts { out.push(command_line(a.args.clone())) }
+    out
+}
+
+/// One event; then the one command it asks for must be `want` exactly.
+fn one(mut s: Settings, e: cell.Event, want: str) -> bool {
+    s.acts = Vec.new<Act>()
+    on_event(mut s, e)
+    let a = asked(s)
+    a.len() == 1 && a[0] == want
+}
+
+test "every change asks for its exact command" {
+    let s = live_app()
+    // network (Wi-Fi off asks first)
+    s.section = 0
+    on_event(mut s, ev("press", "wifi_radio"))
+    assert s.confirm == "wifi_off" && asked(s).len() == 0
+    assert one(mut s, chose("confirm", 1), "nmcli radio wifi off")
+    s.sys.texts.insert("radio", "disabled")
+    assert one(mut s, ev("press", "wifi_radio"), "nmcli radio wifi on")
+    assert one(mut s, ev("press", "rescan"), "nmcli device wifi rescan")
+    on_event(mut s, ev("press", "net2"))
+    assert s.join_ssid == "Office 5G"
+    on_event(mut s, typed("join_pw", "short"))
+    s.acts = Vec.new<Act>()
+    on_event(mut s, ev("press", "join"))
+    assert asked(s).len() == 0
+    on_event(mut s, typed("join_pw", "correct horse"))
+    assert one(mut s, ev("press", "join"), "nmcli --wait 4 device wifi connect \"Office 5G\" password \"correct horse\"")
+    on_event(mut s, ev("press", "net1"))
+    assert one(mut s, ev("press", "join"), "nmcli --wait 4 device wifi connect \"Cafe: Free\"")
+    on_event(mut s, ev("press", "dev_down0"))
+    assert s.confirm == "down:eth0"
+    assert one(mut s, chose("confirm", 1), "nmcli device disconnect eth0")
+    assert one(mut s, ev("press", "dev_up1"), "nmcli device connect wlan0")
+    // a cancelled confirm does nothing
+    on_event(mut s, ev("press", "dev_down0"))
+    s.acts = Vec.new<Act>()
+    on_event(mut s, chose("confirm", 0))
+    assert asked(s).len() == 0 && s.confirm == ""
+    // bluetooth
+    assert one(mut s, ev("press", "bt_power"), "bluetoothctl power off")
+    assert one(mut s, ev("press", "bt_scan"), "bluetoothctl --timeout 4 scan on")
+    assert one(mut s, ev("press", "bt_c0"), "bluetoothctl disconnect AA:BB:CC:DD:EE:01")
+    assert one(mut s, ev("press", "bt_c1"), "bluetoothctl connect AA:BB:CC:DD:EE:02")
+    assert one(mut s, ev("press", "bt_p1"), "bluetoothctl pair AA:BB:CC:DD:EE:02")
+    on_event(mut s, ev("press", "bt_r0"))
+    assert one(mut s, chose("confirm", 1), "bluetoothctl remove AA:BB:CC:DD:EE:01")
+    // sound
+    assert one(mut s, chose("dev_sink", 1), "pactl set-default-sink bluez_output.headset")
+    s.sys.texts.insert("def_sink", "alsa_output.analog-stereo")
+    assert one(mut s, typed("vol_sink", "40"), "pactl set-sink-volume alsa_output.analog-stereo 40%")
+    assert one(mut s, typed("vol_sink", "400"), "pactl set-sink-volume alsa_output.analog-stereo 150%")
+    assert one(mut s, ev("press", "mute_sink"), "pactl set-sink-mute alsa_output.analog-stereo 1")
+    assert one(mut s, typed("vol_source", "55.4"), "pactl set-source-volume alsa_input.analog-stereo 55%")
+    assert one(mut s, ev("press", "mute_source"), "pactl set-source-mute alsa_input.analog-stereo 1")
+    assert one(mut s, chose("dev_source", 0), "pactl set-default-source alsa_input.analog-stereo")
+    // appearance
+    assert one(mut s, chose("scheme", 1), "gsettings set org.gnome.desktop.interface color-scheme default")
+    assert one(mut s, chose("scheme", 0), "gsettings set org.gnome.desktop.interface color-scheme prefer-dark")
+    assert one(mut s, ev("press", "gacc1"), "gsettings set org.gnome.desktop.interface accent-color teal")
+    assert one(mut s, chose("scale", 2), "gsettings set org.gnome.desktop.interface text-scaling-factor 1.25")
+    assert one(mut s, ev("press", "anim"), "gsettings set org.gnome.desktop.interface enable-animations false")
+    assert one(mut s, chose("preset", 2), "dconf write /org/crabos/appearance/preset \"'ocean'\"")
+    // date and time
+    assert one(mut s, ev("press", "ntp"), "timedatectl set-ntp false")
+    assert one(mut s, ev("press", "clock24"), "gsettings set org.gnome.desktop.interface clock-format 24h")
+    on_event(mut s, typed("zone_new", "Mars/Olympus"))
+    s.acts = Vec.new<Act>()
+    on_event(mut s, ev("press", "zone_set"))
+    assert s.confirm == "" && asked(s).len() == 0
+    on_event(mut s, typed("zone_new", "Europe/Paris"))
+    on_event(mut s, ev("press", "zone_set"))
+    assert one(mut s, chose("confirm", 1), "timedatectl set-timezone Europe/Paris")
+    // power
+    assert one(mut s, chose("profile", 2), "powerprofilesctl set power-saver")
+    // about (a bad name asks nothing)
+    on_event(mut s, typed("host_new", "--force"))
+    s.acts = Vec.new<Act>()
+    on_event(mut s, ev("press", "host_set"))
+    assert s.confirm == "" && asked(s).len() == 0
+    on_event(mut s, typed("host_new", "New-Box"))
+    on_event(mut s, ev("press", "host_set"))
+    assert one(mut s, chose("confirm", 1), "hostnamectl set-hostname new-box")
+}
+
+test "the view asks the host to run each change (Ui.exec) and the reads of its page" {
+    let s = live_app()
+    s.section = 5
+    on_event(mut s, ev("press", "ntp"))
+    let u = cell.Ui { w: 1000.0, h: 700.0 }
+    cell.App.view(s, mut u)
+    let key = s.acts[0].key.clone()
+    assert (u.execs.lookup(key) ?? "") == "timedatectl${cell.EXEC_SEP}set-ntp${cell.EXEC_SEP}false"
+    assert (u.execs.lookup("r0.time") ?? "") == "timedatectl${cell.EXEC_SEP}show"
+    // pages read only what they show
+    assert !u.execs.contains("r0.sinks")
+}
+
+test "the demo settings stay for platforms without system settings" {
+    let s = Settings {}
+    let u = cell.Ui { w: 1000.0, h: 700.0 }
+    cell.App.view(s, mut u)
+    assert u.execs.len() == 0 && u.watches.len() == 0 && section_count(s) == 7
+}
+
+// ---------------------------------------------------------------------------------------------- fake mode, end to end
+
+priv layer TestFake: std.sys.Process needs { std.sys.Fs } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } { run_fake(TEST_DIR, args_of(cmd)) }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "") }
+    fn pid() -> u32 { 0u32 }
+    fn kill(_pid: u64, _sig: i32) fails { std.os.Errno } { () }
+    fn ignore_sigpipe() { () }
+    fn exit(_code: u8) { () }
+}
+
+/// Runs what the view asks for the way cell.run_sys does: each Ui.exec through std.sys.Process, its event to the app.
+fn settle(mut s: Settings) needs { std.sys.Process } {
+    for _r in 0..4 {
+        let u = cell.Ui { w: 1000.0, h: 700.0 }
+        cell.App.view(s, mut u)
+        let any = false
+        for a in s.acts.clone() {
+            on_event(mut s, cell.exec_event(a.key, u.execs.lookup(a.key) ?? ""))
+            any = true
+        }
+        if !any { return }
+    }
+}
+
+test "fake mode: commands are recorded and answered from files, the app reads again" {
+    provide { std.sys.SystemFs } {
+        let _ok = try {
+            std.sys.Fs.make_dir_all("${TEST_DIR}/cmd")?
+            std.sys.Fs.write("${TEST_DIR}/commands.log", std.bytes.of_str(""))?
+            std.sys.Fs.write("${TEST_DIR}/cmd/powerprofilesctl get", std.bytes.of_str("performance\n"))?
+            std.sys.Fs.write("${TEST_DIR}/cmd/timedatectl set-ntp false", std.bytes.of_str("Failed to set ntp: Access denied\n"))?
+            std.sys.Fs.write("${TEST_DIR}/cmd/timedatectl set-ntp false.exit", std.bytes.of_str("1\n"))?
+            true
+        } catch { _ => false }
+        // an answer from a file
+        let o = run_fake(TEST_DIR, ["powerprofilesctl", "get"])
+        assert o.stdout == "performance\n"
+        provide { TestFake } {
+            let s = live_app()
+            on_event(mut s, chose("profile", 0))
+            let round0 = s.round
+            settle(mut s)
+            assert s.acts.len() == 0 && s.toast == "Power mode: performance" && s.round == round0 + 1
+            // a refused change says why
+            on_event(mut s, ev("press", "ntp"))
+            settle(mut s)
+            assert s.toast == "Not changed: Failed to set ntp: Access denied"
+            let e = cell.exec_event("r9.profile", "powerprofilesctl${cell.EXEC_SEP}get")
+            assert e.index == 0 && e.text == "performance\n"
+        }
+        let log = try { std.sys.Fs.read_text("${TEST_DIR}/commands.log")? } catch { _ => "" }
+        assert log == "powerprofilesctl get\npowerprofilesctl set performance\ntimedatectl set-ntp false\npowerprofilesctl get\n"
+    }
+}
+
+test "the app follows the system's light or dark and its accent" {
+    let y = Sys {}
+    assert !sys_theme(y, false).dark && sys_theme(y, true).dark && sys_theme(y, false).accent == "#0066cc"
+    y.texts.insert("scheme", "'prefer-dark'\n")
+    assert sys_theme(y, false).dark && sys_theme(y, false).accent == "#3b9bff"
+    y.texts.insert("scheme", "'default'\n")
+    y.texts.insert("accent", "'teal'\n")
+    assert !sys_theme(y, true).dark && sys_theme(y, true).accent == "#2190a4"
+}
+
+// ---------------------------------------------------------------------------------------------- services (no UI), fake mode
+
+const SVC_DIR: str = "/tmp/cell-settings-service-test"
+
+priv layer SvcFake: std.sys.Process needs { std.sys.Fs } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } { run_fake(SVC_DIR, args_of(cmd)) }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "") }
+    fn pid() -> u32 { 0u32 }
+    fn kill(_pid: u64, _sig: i32) fails { std.os.Errno } { () }
+    fn ignore_sigpipe() { () }
+    fn exit(_code: u8) { () }
+}
+
+fn put(path: str, text: str) needs { std.sys.Fs } {
+    let slash = path.rfind("/") ?? 0
+    let _ok = try { std.sys.Fs.make_dir_all(path[0..slash])?; std.sys.Fs.write(path, std.bytes.of_str(text))?; true } catch { _ => false }
+}
+
+fn canned(args: Vec<str>, text: str) needs { std.sys.Fs } { put("${SVC_DIR}/cmd/${fake_name(args)}", text) }
+
+test "services: reads answered from fake tools and files, changes recorded" {
+    provide { std.sys.SystemFs } {
+        put("${SVC_DIR}/commands.log", "")
+        canned(read_devices(), NMCLI_DEVICES.clone())
+        canned(read_wifi_radio(), "enabled\n")
+        canned(read_wifi_list(), NMCLI_WIFI.clone())
+        canned(read_audio("sink"), PACTL_SINKS.clone())
+        canned(read_audio("source"), PACTL_SOURCES.clone())
+        canned(read_audio_default("sink"), "bluez_output.headset\n")
+        canned(read_audio_default("source"), "alsa_input.analog-stereo\n")
+        canned(read_time(), TIME_SHOW.clone())
+        canned(read_zones(), "Europe/London\nEurope/Paris\n")
+        canned(read_profiles(), PROFILES.clone())
+        canned(read_profile(), "balanced\n")
+        canned(read_gsetting("org.gnome.desktop.interface", "color-scheme"), "'prefer-dark'\n")
+        canned(read_gsetting("org.gnome.desktop.interface", "accent-color"), "'teal'\n")
+        canned(read_gsetting("org.gnome.desktop.interface", "text-scaling-factor"), "1.25\n")
+        canned(do_hostname("bad-day"), "Could not set hostname: Access denied\n")
+        put("${SVC_DIR}/cmd/${fake_name(do_hostname("bad-day"))}.exit", "1\n")
+        let root = "${SVC_DIR}/root"
+        put("${root}/sys/class/power_supply/BAT0/uevent", "POWER_SUPPLY_TYPE=Battery\nPOWER_SUPPLY_STATUS=Charging\nPOWER_SUPPLY_CAPACITY=64\n")
+        put("${root}/sys/class/power_supply/AC/uevent", "POWER_SUPPLY_TYPE=Mains\nPOWER_SUPPLY_ONLINE=1\n")
+        put("${root}/etc/passwd", "root:x:0:0:root:/root:/bin/bash\nada:x:1000:1000:Ada Example:/home/ada:/bin/bash\nbob:x:1001:1001::/home/bob:/bin/zsh\n")
+        put("${root}/etc/group", "sudo:x:27:ada\n")
+        put("${root}/proc/sys/kernel/hostname", "demo-box\n")
+        provide { SvcFake } {
+            let w = network_wifi()
+            assert w.hardware && w.enabled && w.device == "wlan0" && w.networks.len() == 3 && w.networks[0].secured && !w.networks[1].secured
+            assert network_devices().len() == 3
+            let snd = sound_devices()
+            assert snd.outputs.len() == 2 && snd.outputs[1].is_default && snd.inputs.len() == 1 && snd.inputs[0].is_default
+            let t = datetime()
+            assert t.timezone == "Europe/London" && t.ntp && t.synced
+            let a = appearance()
+            assert a.dark && a.accent == "teal" && a.accent_color == "#2190a4" && a.text_scale == 1.25
+            let pp = power_profile()
+            assert pp.current == "balanced" && pp.profiles.len() == 3
+            let pw = power(root)
+            assert pw.battery && pw.percent == 64 && pw.charging && pw.plugged
+            let us = users(root, "bob")
+            assert us.len() == 2 && us[0].name == "bob" && us[0].me && us[1].admin
+            assert computer_name(root).hostname == "demo-box"
+            assert !bluetooth(root).adapter
+            // changes: each runs its one command, or is refused before anything runs
+            assert network_set_wifi(false).ok
+            assert network_join_wifi("Office 5G", "correct horse").command == "nmcli --wait 4 device wifi connect \"Office 5G\" password \"correct horse\""
+            assert !network_join_wifi("Office 5G", "short").ok
+            assert sound_set_volume("output", "bluez_output.headset", 30).ok
+            assert !sound_set_volume("speaker", "x", 30).ok
+            assert appearance_set_accent("green").ok && !appearance_set_accent("chartreuse").ok
+            assert datetime_set_timezone("Europe/Paris").ok && !datetime_set_timezone("Mars/Base").ok
+            assert power_set_profile("power-saver").ok && !power_set_profile("turbo").ok
+            assert bluetooth_connect("AA:BB:CC:DD:EE:02").ok && !bluetooth_remove("nope").ok
+            let h = computer_set_name("bad-day")
+            assert !h.ok && h.message == "Could not set hostname: Access denied"
+            assert !computer_set_name("Bad Day").ok
+        }
+        let log = try { std.sys.Fs.read_text("${SVC_DIR}/commands.log")? } catch { _ => "" }
+        let want = "nmcli radio wifi off\nnmcli --wait 4 device wifi connect \"Office 5G\" password \"correct horse\"\npactl set-sink-volume bluez_output.headset 30%\ngsettings set org.gnome.desktop.interface accent-color green\ntimedatectl set-timezone Europe/Paris\npowerprofilesctl set power-saver\nbluetoothctl connect AA:BB:CC:DD:EE:02\nhostnamectl set-hostname bad-day\n"
+        // reads in between are logged too: keep the changes only
+        let changes = ""
+        for l in log.split("\n") {
+            if l.contains(" set") || l.contains("radio wifi off") || l.contains("wifi connect") || l.contains("bluetoothctl connect") { changes.push("${l}\n") }
+        }
+        assert changes == want
+    }
+}

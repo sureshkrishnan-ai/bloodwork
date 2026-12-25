@@ -1,0 +1,371 @@
+{
+  "name": "MainForm",
+  "caption": "Mail",
+  "kind": "Tui",
+  "size": [
+    1000,
+    600
+  ],
+  "children": [
+    {
+      "type": "TuiMenuBar",
+      "name": "menu",
+      "bounds": [
+        0,
+        0,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right"
+      ],
+      "props": {
+        "menus": "&Mail: &New message\tc|&Reply\tr|&Star\ts|&Archive\ta|&Delete\td|-|&Quit\tq; &View: &Search…\t/|&Clear search|-|&Commands\tCtrl+P; &Help: &Keys|&About",
+        "right_text": "ada@example.com"
+      },
+      "events": {
+        "on_item": "menu_item"
+      }
+    },
+    {
+      "type": "TuiTree",
+      "name": "tvFolders",
+      "bounds": [
+        0,
+        20,
+        220,
+        540
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Bottom"
+      ],
+      "props": {
+        "title": "Folders",
+        "items": "Inbox\nStarred\nSent\nDrafts\nArchive\nLists\n  blood-dev\n  bloodcell\nTrash"
+      },
+      "events": {
+        "on_select": "tvFolders_select"
+      }
+    },
+    {
+      "type": "TuiMessageList",
+      "name": "msgs",
+      "bounds": [
+        220,
+        20,
+        780,
+        220
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right"
+      ],
+      "props": {
+        "title": "Inbox",
+        "items": ""
+      },
+      "events": {
+        "on_select": "msgs_select",
+        "on_open": "msgs_open"
+      }
+    },
+    {
+      "type": "TuiMarkdown",
+      "name": "mdBody",
+      "bounds": [
+        220,
+        240,
+        780,
+        320
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "title": "Message",
+        "text": ""
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiPanel",
+      "name": "pnlCompose",
+      "bounds": [
+        220,
+        20,
+        780,
+        540
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "title": "New message",
+        "visible": false
+      },
+      "events": {},
+      "children": [
+        {
+          "type": "TuiLabel",
+          "name": "lblTo",
+          "bounds": [
+            10,
+            20,
+            90,
+            20
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "To"
+          },
+          "events": {}
+        },
+        {
+          "type": "TuiEdit",
+          "name": "edtTo",
+          "bounds": [
+            110,
+            20,
+            600,
+            20
+          ],
+          "anchors": [
+            "Left",
+            "Top",
+            "Right"
+          ],
+          "props": {
+            "placeholder": "name@example.com"
+          },
+          "events": {}
+        },
+        {
+          "type": "TuiLabel",
+          "name": "lblSubj",
+          "bounds": [
+            10,
+            60,
+            90,
+            20
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Subject"
+          },
+          "events": {}
+        },
+        {
+          "type": "TuiEdit",
+          "name": "edtSubj",
+          "bounds": [
+            110,
+            60,
+            600,
+            20
+          ],
+          "anchors": [
+            "Left",
+            "Top",
+            "Right"
+          ],
+          "props": {},
+          "events": {}
+        },
+        {
+          "type": "TuiMemo",
+          "name": "mmoBody",
+          "bounds": [
+            10,
+            100,
+            740,
+            320
+          ],
+          "anchors": [
+            "Left",
+            "Top",
+            "Right",
+            "Bottom"
+          ],
+          "props": {
+            "title": "Text"
+          },
+          "events": {}
+        },
+        {
+          "type": "TuiButton",
+          "name": "btnSend",
+          "bounds": [
+            490,
+            440,
+            120,
+            20
+          ],
+          "anchors": [
+            "Right",
+            "Bottom"
+          ],
+          "props": {
+            "caption": "Send"
+          },
+          "events": {
+            "on_click": "btnSend_click"
+          }
+        },
+        {
+          "type": "TuiButton",
+          "name": "btnDiscard",
+          "bounds": [
+            630,
+            440,
+            120,
+            20
+          ],
+          "anchors": [
+            "Right",
+            "Bottom"
+          ],
+          "props": {
+            "caption": "Discard"
+          },
+          "events": {
+            "on_click": "btnDiscard_click"
+          }
+        }
+      ]
+    },
+    {
+      "type": "TuiKeyHelp",
+      "name": "keys",
+      "bounds": [
+        0,
+        560,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "keys": "c=compose, r=reply, s=star, a=archive, d=delete, /=search, Ctrl+P=commands, q=quit"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusBar",
+      "name": "status",
+      "bounds": [
+        0,
+        580,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "panels": "Inbox|0 messages|synced"
+      },
+      "events": {}
+    }
+  ],
+  "components": [
+    {
+      "type": "TuiShortcuts",
+      "name": "sc",
+      "props": {
+        "keys": "c=compose, r=reply, s=star, a=archive, d=delete, /=search, q=quit, F5=sync"
+      },
+      "events": {
+        "on_item": "do_command"
+      }
+    },
+    {
+      "type": "TuiCommandPalette",
+      "name": "cmd",
+      "props": {
+        "title": "Mail",
+        "commands": "compose=New message|c\nreply=Reply|r\nstar=Star or unstar|s\narchive=Archive|a\ndelete=Delete|d\nsearch=Search|/\nsync=Sync now|F5\nquit=Quit|q",
+        "trigger": ":"
+      },
+      "events": {
+        "on_item": "do_command"
+      }
+    },
+    {
+      "type": "TuiConfirmDialog",
+      "name": "dlgDelete",
+      "props": {
+        "title": "Delete",
+        "text": "Move this message to the Trash?",
+        "ok_caption": "Delete"
+      },
+      "events": {
+        "on_close": "dlgDelete_close"
+      }
+    },
+    {
+      "type": "TuiInputDialog",
+      "name": "dlgSearch",
+      "props": {
+        "title": "Search",
+        "prompt": "Show messages containing:"
+      },
+      "events": {
+        "on_close": "dlgSearch_close"
+      }
+    },
+    {
+      "type": "TuiPopupMenu",
+      "name": "pmMsg",
+      "props": {
+        "items": "&Reply|&Star|&Archive|-|&Delete",
+        "target": "msgs"
+      },
+      "events": {
+        "on_item": "menu_item"
+      }
+    },
+    {
+      "type": "TuiTimer",
+      "name": "tmrMail",
+      "props": {
+        "interval_ms": 20000
+      },
+      "events": {
+        "on_timer": "tmrMail_timer"
+      }
+    },
+    {
+      "type": "TuiToast",
+      "name": "toast",
+      "props": {
+        "duration_ms": 2500
+      },
+      "events": {}
+    }
+  ],
+  "events": {
+    "on_create": "form_create"
+  }
+}

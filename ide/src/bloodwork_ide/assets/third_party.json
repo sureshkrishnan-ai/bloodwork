@@ -1,0 +1,1112 @@
+[
+ {
+  "name": "aiohappyeyeballs",
+  "version": "2.7.1",
+  "license": "PSF-2.0",
+  "url": "https://github.com/aio-libs/aiohappyeyeballs/issues"
+ },
+ {
+  "name": "aiohttp",
+  "version": "3.14.5",
+  "license": "Apache-2.0 AND MIT",
+  "url": "https://github.com/aio-libs/aiohttp"
+ },
+ {
+  "name": "aiosignal",
+  "version": "1.4.0",
+  "license": "Apache 2.0",
+  "url": "https://github.com/aio-libs/aiosignal"
+ },
+ {
+  "name": "alabaster",
+  "version": "1.0.0",
+  "license": "BSD License",
+  "url": "https://alabaster.readthedocs.io/en/latest/changelog.html"
+ },
+ {
+  "name": "annotated-types",
+  "version": "0.8.0",
+  "license": "MIT",
+  "url": "https://github.com/annotated-types/annotated-types"
+ },
+ {
+  "name": "anthropic",
+  "version": "2.25.0",
+  "license": "Apache-2.0",
+  "url": "https://github.com/anthropics/anthropic-sdk-python"
+ },
+ {
+  "name": "anyio",
+  "version": "4.16.0",
+  "license": "MIT",
+  "url": "https://anyio.readthedocs.io/en/latest/"
+ },
+ {
+  "name": "arrow",
+  "version": "1.4.0",
+  "license": "Apache Software License",
+  "url": "https://arrow.readthedocs.io"
+ },
+ {
+  "name": "astroid",
+  "version": "4.0.4",
+  "license": "LGPL-2.1-or-later",
+  "url": "https://github.com/pylint-dev/astroid/issues"
+ },
+ {
+  "name": "asttokens",
+  "version": "3.0.2",
+  "license": "Apache 2.0",
+  "url": "https://github.com/gristlabs/asttokens"
+ },
+ {
+  "name": "asyncssh",
+  "version": "2.25.0",
+  "license": "EPL-2.0 OR GPL-2.0-or-later",
+  "url": "http://asyncssh.timeheart.net"
+ },
+ {
+  "name": "attrs",
+  "version": "26.1.0",
+  "license": "MIT",
+  "url": "https://www.attrs.org/"
+ },
+ {
+  "name": "autopep8",
+  "version": "2.0.4",
+  "license": "Expat License",
+  "url": "https://github.com/hhatto/autopep8"
+ },
+ {
+  "name": "babel",
+  "version": "2.19.0",
+  "license": "BSD-3-Clause",
+  "url": "https://babel.pocoo.org/"
+ },
+ {
+  "name": "bcrypt",
+  "version": "5.1.0",
+  "license": "Apache-2.0",
+  "url": "https://github.com/pyca/bcrypt/"
+ },
+ {
+  "name": "beautifulsoup4",
+  "version": "4.15.0",
+  "license": "MIT License",
+  "url": "https://www.crummy.com/software/BeautifulSoup/bs4/download/"
+ },
+ {
+  "name": "binaryornot",
+  "version": "0.6.0",
+  "license": "MIT",
+  "url": "https://github.com/binaryornot/binaryornot/issues"
+ },
+ {
+  "name": "black",
+  "version": "26.12.0",
+  "license": "MIT",
+  "url": "https://black.readthedocs.io/"
+ },
+ {
+  "name": "cattrs",
+  "version": "26.2.1",
+  "license": "MIT",
+  "url": "https://catt.rs"
+ },
+ {
+  "name": "certifi",
+  "version": "2026.11.20",
+  "license": "MPL-2.0",
+  "url": "https://github.com/certifi/python-certifi"
+ },
+ {
+  "name": "cffi",
+  "version": "2.1.1",
+  "license": "MIT-0",
+  "url": "https://cffi.readthedocs.io/"
+ },
+ {
+  "name": "chardet",
+  "version": "7.7.0",
+  "license": "0BSD",
+  "url": "https://github.com/chardet/chardet"
+ },
+ {
+  "name": "charset-normalizer",
+  "version": "3.5.3",
+  "license": "MIT",
+  "url": "https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md"
+ },
+ {
+  "name": "click",
+  "version": "8.5.1",
+  "license": "BSD-3-Clause",
+  "url": "https://click.palletsprojects.com/page/changes/"
+ },
+ {
+  "name": "cloudpickle",
+  "version": "3.1.3",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/cloudpipe/cloudpickle"
+ },
+ {
+  "name": "comm",
+  "version": "0.2.3",
+  "license": "BSD License",
+  "url": "https://github.com/ipython/comm"
+ },
+ {
+  "name": "cookiecutter",
+  "version": "2.7.1",
+  "license": "see licence text",
+  "url": "https://github.com/cookiecutter/cookiecutter"
+ },
+ {
+  "name": "cryptography",
+  "version": "51.0.1",
+  "license": "Apache-2.0 OR BSD-3-Clause",
+  "url": "https://cryptography.io/en/latest/changelog/"
+ },
+ {
+  "name": "debugpy",
+  "version": "1.8.23",
+  "license": "MIT",
+  "url": "https://aka.ms/debugpy"
+ },
+ {
+  "name": "defusedxml",
+  "version": "0.7.1",
+  "license": "PSFL",
+  "url": "https://github.com/tiran/defusedxml"
+ },
+ {
+  "name": "diff-match-patch",
+  "version": "20241021",
+  "license": "Apache Software License",
+  "url": "https://github.com/diff-match-patch-python/diff-match-patch/blob/main/CHANGELOG.md"
+ },
+ {
+  "name": "dill",
+  "version": "0.4.1",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/uqfoundation/dill"
+ },
+ {
+  "name": "docstring-to-markdown",
+  "version": "0.17",
+  "license": "LGPL-2.1-or-later",
+  "url": "https://github.com/python-lsp/docstring-to-markdown/issues"
+ },
+ {
+  "name": "docstring_parser",
+  "version": "0.18.0",
+  "license": "MIT",
+  "url": "https://github.com/rr-/docstring_parser"
+ },
+ {
+  "name": "docutils",
+  "version": "0.23.2",
+  "license": "Public Domain, BSD License, GNU General Public License (GPL)",
+  "url": "https://docutils.sourceforge.io/HISTORY.html"
+ },
+ {
+  "name": "executing",
+  "version": "2.3.0",
+  "license": "MIT",
+  "url": "https://github.com/alexmojaki/executing"
+ },
+ {
+  "name": "fastjsonschema",
+  "version": "2.22.3",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/horejsek/python-fastjsonschema"
+ },
+ {
+  "name": "flake8",
+  "version": "7.1.2",
+  "license": "MIT",
+  "url": "https://github.com/pycqa/flake8"
+ },
+ {
+  "name": "frozenlist",
+  "version": "1.8.0",
+  "license": "Apache-2.0",
+  "url": "https://github.com/aio-libs/frozenlist"
+ },
+ {
+  "name": "h11",
+  "version": "0.16.0",
+  "license": "MIT",
+  "url": "https://github.com/python-hyper/h11"
+ },
+ {
+  "name": "httpcore2",
+  "version": "2.18.1",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/pydantic/httpx2/blob/main/src/httpcore2/CHANGELOG.md"
+ },
+ {
+  "name": "httpx2",
+  "version": "2.18.1",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/pydantic/httpx2/blob/main/src/httpx2/CHANGELOG.md"
+ },
+ {
+  "name": "idna",
+  "version": "3.22",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/kjd/idna/blob/master/HISTORY.md"
+ },
+ {
+  "name": "imagesize",
+  "version": "2.0.1",
+  "license": "MIT",
+  "url": "https://github.com/shibukawa/imagesize_py"
+ },
+ {
+  "name": "importlib_metadata",
+  "version": "10.2.0",
+  "license": "Apache-2.0",
+  "url": "https://github.com/python/importlib_metadata"
+ },
+ {
+  "name": "inflection",
+  "version": "0.6.1",
+  "license": "MIT",
+  "url": "https://github.com/jpvanhal/inflection"
+ },
+ {
+  "name": "iniconfig",
+  "version": "2.3.1",
+  "license": "MIT",
+  "url": "https://github.com/pytest-dev/iniconfig"
+ },
+ {
+  "name": "intervaltree",
+  "version": "3.2.1",
+  "license": "Apache-2.0",
+  "url": "https://github.com/chaimleib/intervaltree"
+ },
+ {
+  "name": "ipykernel",
+  "version": "6.31.0",
+  "license": "BSD-3-Clause",
+  "url": "https://ipython.org"
+ },
+ {
+  "name": "ipython",
+  "version": "9.19.1",
+  "license": "BSD-3-Clause",
+  "url": "https://ipython.org"
+ },
+ {
+  "name": "ipython_pygments_lexers",
+  "version": "1.2.0",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/ipython/ipython-pygments-lexers"
+ },
+ {
+  "name": "isort",
+  "version": "9.0.2",
+  "license": "MIT",
+  "url": "https://isort.readthedocs.io/"
+ },
+ {
+  "name": "jaraco.classes",
+  "version": "3.4.0",
+  "license": "MIT License",
+  "url": "https://github.com/jaraco/jaraco.classes"
+ },
+ {
+  "name": "jaraco.context",
+  "version": "6.1.2",
+  "license": "MIT",
+  "url": "https://github.com/jaraco/jaraco.context"
+ },
+ {
+  "name": "jaraco.functools",
+  "version": "4.6.0",
+  "license": "MIT",
+  "url": "https://github.com/jaraco/jaraco.functools"
+ },
+ {
+  "name": "jedi",
+  "version": "0.20.2",
+  "license": "MIT",
+  "url": "https://github.com/davidhalter/jedi"
+ },
+ {
+  "name": "jeepney",
+  "version": "0.9.0",
+  "license": "MIT",
+  "url": "https://jeepney.readthedocs.io/en/latest/"
+ },
+ {
+  "name": "jellyfish",
+  "version": "1.3.0",
+  "license": "MIT License",
+  "url": "https://jpt.sh/projects/jellyfish/"
+ },
+ {
+  "name": "Jinja2",
+  "version": "3.1.6",
+  "license": "BSD License",
+  "url": "https://jinja.palletsprojects.com/changes/"
+ },
+ {
+  "name": "jiter",
+  "version": "0.21.0",
+  "license": "MIT",
+  "url": "https://pydantic.dev/docs/jiter/"
+ },
+ {
+  "name": "jsonschema",
+  "version": "4.26.0",
+  "license": "MIT",
+  "url": "https://github.com/python-jsonschema/jsonschema"
+ },
+ {
+  "name": "jsonschema-specifications",
+  "version": "2025.9.1",
+  "license": "MIT",
+  "url": "https://jsonschema-specifications.readthedocs.io/"
+ },
+ {
+  "name": "jupyter_client",
+  "version": "8.10.0",
+  "license": "BSD License",
+  "url": "https://jupyter.org"
+ },
+ {
+  "name": "jupyter_core",
+  "version": "5.9.1",
+  "license": "BSD-3-Clause",
+  "url": "https://jupyter.org"
+ },
+ {
+  "name": "jupyterlab_pygments",
+  "version": "0.3.0",
+  "license": "BSD License",
+  "url": "https://github.com/jupyterlab/jupyterlab_pygments"
+ },
+ {
+  "name": "keyring",
+  "version": "25.7.0",
+  "license": "MIT",
+  "url": "https://github.com/jaraco/keyring"
+ },
+ {
+  "name": "lazy-importer",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "url": ""
+ },
+ {
+  "name": "lsprotocol",
+  "version": "2025.0.0",
+  "license": "MIT License",
+  "url": "https://github.com/microsoft/lsprotocol/issues"
+ },
+ {
+  "name": "markdown-it-py",
+  "version": "4.4.0",
+  "license": "MIT License",
+  "url": "https://markdown-it-py.readthedocs.io"
+ },
+ {
+  "name": "MarkupSafe",
+  "version": "3.0.4",
+  "license": "BSD-3-Clause",
+  "url": "https://palletsprojects.com/donate"
+ },
+ {
+  "name": "matplotlib-inline",
+  "version": "0.2.2",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/ipython/matplotlib-inline"
+ },
+ {
+  "name": "mccabe",
+  "version": "0.7.0",
+  "license": "Expat license",
+  "url": "https://github.com/pycqa/mccabe"
+ },
+ {
+  "name": "mdurl",
+  "version": "0.1.2",
+  "license": "MIT License",
+  "url": "https://github.com/executablebooks/mdurl"
+ },
+ {
+  "name": "mistune",
+  "version": "3.4.0",
+  "license": "BSD-3-Clause",
+  "url": "https://mistune.lepture.com/"
+ },
+ {
+  "name": "more-itertools",
+  "version": "11.2.1",
+  "license": "MIT",
+  "url": "https://more-itertools.readthedocs.io/en/stable/"
+ },
+ {
+  "name": "multidict",
+  "version": "7.3.0",
+  "license": "Apache-2.0",
+  "url": "https://github.com/aio-libs/multidict"
+ },
+ {
+  "name": "mypy_extensions",
+  "version": "1.2.0",
+  "license": "MIT",
+  "url": "https://github.com/python/mypy_extensions"
+ },
+ {
+  "name": "nbclient",
+  "version": "0.11.0",
+  "license": "BSD License",
+  "url": "https://nbclient.readthedocs.io"
+ },
+ {
+  "name": "nbconvert",
+  "version": "7.18.0",
+  "license": "BSD License",
+  "url": "https://jupyter.org"
+ },
+ {
+  "name": "nbformat",
+  "version": "5.11.1",
+  "license": "BSD License",
+  "url": "https://jupyter.org"
+ },
+ {
+  "name": "nest-asyncio",
+  "version": "1.6.0",
+  "license": "BSD",
+  "url": "https://github.com/erdewit/nest_asyncio"
+ },
+ {
+  "name": "numpydoc",
+  "version": "1.11.0",
+  "license": "BSD License",
+  "url": "https://numpydoc.readthedocs.io"
+ },
+ {
+  "name": "opentelemetry-api",
+  "version": "1.46.2",
+  "license": "Apache-2.0",
+  "url": "https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api"
+ },
+ {
+  "name": "packaging",
+  "version": "26.4",
+  "license": "Apache-2.0 OR BSD-2-Clause",
+  "url": "https://packaging.pypa.io/"
+ },
+ {
+  "name": "pandocfilters",
+  "version": "1.5.1",
+  "license": "BSD-3-Clause",
+  "url": "http://github.com/jgm/pandocfilters"
+ },
+ {
+  "name": "parso",
+  "version": "0.8.8",
+  "license": "MIT",
+  "url": "https://github.com/davidhalter/parso"
+ },
+ {
+  "name": "pathspec",
+  "version": "1.1.1",
+  "license": "Mozilla Public License 2.0 (MPL 2.0)",
+  "url": "https://python-path-specification.readthedocs.io/en/latest/changes.html"
+ },
+ {
+  "name": "pexpect",
+  "version": "4.9.0",
+  "license": "ISC license",
+  "url": "https://pexpect.readthedocs.io/"
+ },
+ {
+  "name": "pickleshare",
+  "version": "0.7.5",
+  "license": "MIT",
+  "url": "https://github.com/pickleshare/pickleshare"
+ },
+ {
+  "name": "pillow",
+  "version": "13.0.0",
+  "license": "MIT-CMU",
+  "url": "https://pillow.readthedocs.io/en/stable/releasenotes/index.html"
+ },
+ {
+  "name": "pip",
+  "version": "26.3.1",
+  "license": "MIT",
+  "url": "https://pip.pypa.io/en/stable/news/"
+ },
+ {
+  "name": "platformdirs",
+  "version": "4.16.0",
+  "license": "MIT",
+  "url": "https://platformdirs.readthedocs.io/en/latest/changelog.html"
+ },
+ {
+  "name": "pluggy",
+  "version": "1.7.0",
+  "license": "MIT",
+  "url": "https://github.com/pytest-dev/pluggy"
+ },
+ {
+  "name": "prompt_toolkit",
+  "version": "3.0.53",
+  "license": "BSD License",
+  "url": "https://github.com/prompt-toolkit/python-prompt-toolkit"
+ },
+ {
+  "name": "propcache",
+  "version": "0.5.4",
+  "license": "Apache-2.0",
+  "url": "https://github.com/aio-libs/propcache"
+ },
+ {
+  "name": "psutil",
+  "version": "7.2.2",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/giampaolo/psutil"
+ },
+ {
+  "name": "ptyprocess",
+  "version": "0.7.0",
+  "license": "ISC License (ISCL)",
+  "url": "https://github.com/pexpect/ptyprocess"
+ },
+ {
+  "name": "pure_eval",
+  "version": "0.2.4",
+  "license": "MIT",
+  "url": "http://github.com/alexmojaki/pure_eval"
+ },
+ {
+  "name": "pycodestyle",
+  "version": "2.12.1",
+  "license": "MIT",
+  "url": "https://pycodestyle.pycqa.org/"
+ },
+ {
+  "name": "pycparser",
+  "version": "3.12",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/eliben/pycparser"
+ },
+ {
+  "name": "pydantic",
+  "version": "2.14.4",
+  "license": "MIT",
+  "url": "https://github.com/pydantic/pydantic"
+ },
+ {
+  "name": "pydantic_core",
+  "version": "2.50.5",
+  "license": "MIT",
+  "url": "https://github.com/pydantic/pydantic"
+ },
+ {
+  "name": "pydocstyle",
+  "version": "6.3.0",
+  "license": "MIT",
+  "url": "https://www.pydocstyle.org/en/stable/"
+ },
+ {
+  "name": "pyflakes",
+  "version": "3.2.0",
+  "license": "MIT",
+  "url": "https://github.com/PyCQA/pyflakes"
+ },
+ {
+  "name": "PyGithub",
+  "version": "2.11.0",
+  "license": "GNU Library or Lesser General Public License (LGPL)",
+  "url": "https://pygithub.readthedocs.io/en/stable/"
+ },
+ {
+  "name": "Pygments",
+  "version": "2.21.1",
+  "license": "BSD-2-Clause",
+  "url": "https://pygments.org"
+ },
+ {
+  "name": "PyJWT",
+  "version": "2.15.1",
+  "license": "MIT",
+  "url": "https://github.com/jpadilla/pyjwt"
+ },
+ {
+  "name": "pylint",
+  "version": "4.0.10",
+  "license": "GPL-2.0-or-later",
+  "url": "https://github.com/pylint-dev/pylint/issues"
+ },
+ {
+  "name": "pylint-venv",
+  "version": "3.0.4",
+  "license": "MIT",
+  "url": "https://github.com/jgosmann/pylint-venv/"
+ },
+ {
+  "name": "pyls-spyder",
+  "version": "0.4.0",
+  "license": "MIT",
+  "url": "https://github.com/spyder-ide/pyls-spyder"
+ },
+ {
+  "name": "PyNaCl",
+  "version": "1.6.2",
+  "license": "Apache-2.0",
+  "url": "https://github.com/pyca/pynacl/"
+ },
+ {
+  "name": "PyQt5",
+  "version": "5.15.11",
+  "license": "GPL-3.0 or commercial (Riverbank Computing)",
+  "url": "https://www.riverbankcomputing.com/software/pyqt/"
+ },
+ {
+  "name": "PyQt5-Qt5",
+  "version": "5.15.19",
+  "license": "LGPL-3.0",
+  "url": "https://www.riverbankcomputing.com/software/pyqt/"
+ },
+ {
+  "name": "PyQt5_sip",
+  "version": "12.20.2",
+  "license": "BSD-2-Clause",
+  "url": "https://github.com/Python-SIP/sip"
+ },
+ {
+  "name": "PyQtWebEngine",
+  "version": "5.15.7",
+  "license": "GPL-3.0 or commercial (Riverbank Computing)",
+  "url": "https://www.riverbankcomputing.com/software/pyqtwebengine/"
+ },
+ {
+  "name": "PyQtWebEngine-Qt5",
+  "version": "5.15.19",
+  "license": "LGPL-3.0",
+  "url": "https://www.riverbankcomputing.com/software/pyqt/"
+ },
+ {
+  "name": "pytest",
+  "version": "9.2.0",
+  "license": "MIT",
+  "url": "https://docs.pytest.org/en/stable/changelog.html"
+ },
+ {
+  "name": "python-dateutil",
+  "version": "4.0.0",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/dateutil/dateutil"
+ },
+ {
+  "name": "python-lsp-black",
+  "version": "2.0.0",
+  "license": "MIT License",
+  "url": "https://github.com/python-lsp/python-lsp-black"
+ },
+ {
+  "name": "python-lsp-jsonrpc",
+  "version": "1.1.2",
+  "license": "MIT",
+  "url": "https://github.com/python-lsp/python-lsp-jsonrpc"
+ },
+ {
+  "name": "python-lsp-ruff",
+  "version": "2.3.4",
+  "license": "MIT",
+  "url": "https://github.com/python-lsp/python-lsp-ruff"
+ },
+ {
+  "name": "python-lsp-server",
+  "version": "1.15.0",
+  "license": "MIT",
+  "url": "https://github.com/python-lsp/python-lsp-server"
+ },
+ {
+  "name": "python-slugify",
+  "version": "9.2.1",
+  "license": "MIT",
+  "url": "https://github.com/un33k/python-slugify"
+ },
+ {
+  "name": "pytokens",
+  "version": "0.4.1",
+  "license": "MIT License",
+  "url": "https://github.com/tusharsadhwani/pytokens"
+ },
+ {
+  "name": "pytoolconfig",
+  "version": "1.4.0",
+  "license": "LGPL-3.0-or-later",
+  "url": "https://github.com/bageljrkhanofemus/pytoolconfig"
+ },
+ {
+  "name": "pyuca",
+  "version": "1.2",
+  "license": "MIT",
+  "url": "http://github.com/jtauber/pyuca"
+ },
+ {
+  "name": "pyxdg",
+  "version": "0.28",
+  "license": "GNU Lesser General Public License v2 (LGPLv2)",
+  "url": "http://freedesktop.org/wiki/Software/pyxdg"
+ },
+ {
+  "name": "PyYAML",
+  "version": "6.0.5",
+  "license": "MIT",
+  "url": "https://pyyaml.org/"
+ },
+ {
+  "name": "pyzmq",
+  "version": "27.3.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pyzmq.readthedocs.org"
+ },
+ {
+  "name": "QDarkStyle",
+  "version": "3.2.3",
+  "license": "MIT",
+  "url": "https://github.com/ColinDuquesnoy/QDarkStyleSheet"
+ },
+ {
+  "name": "qstylizer",
+  "version": "0.2.5",
+  "license": "MIT",
+  "url": "https://github.com/blambright/qstylizer"
+ },
+ {
+  "name": "QtAwesome",
+  "version": "1.4.2",
+  "license": "MIT (code); icon fonts: SIL OFL 1.1 / Apache-2.0 / CC BY 4.0, see texts",
+  "url": "https://github.com/spyder-ide/qtawesome"
+ },
+ {
+  "name": "qtconsole",
+  "version": "5.7.2",
+  "license": "BSD",
+  "url": "http://jupyter.org"
+ },
+ {
+  "name": "QtPy",
+  "version": "2.4.3",
+  "license": "MIT",
+  "url": "https://github.com/spyder-ide/qtpy"
+ },
+ {
+  "name": "referencing",
+  "version": "0.37.0",
+  "license": "MIT",
+  "url": "https://referencing.readthedocs.io/"
+ },
+ {
+  "name": "requests",
+  "version": "2.34.2",
+  "license": "Apache-2.0",
+  "url": "https://requests.readthedocs.io"
+ },
+ {
+  "name": "rich",
+  "version": "15.0.0",
+  "license": "MIT",
+  "url": "https://rich.readthedocs.io/en/latest/"
+ },
+ {
+  "name": "roman-numerals",
+  "version": "4.1.0",
+  "license": "0BSD OR CC0-1.0",
+  "url": "https://github.com/AA-Turner/roman-numerals/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "rope",
+  "version": "1.16.0",
+  "license": "LGPL-3.0-or-later",
+  "url": "https://github.com/python-rope/rope"
+ },
+ {
+  "name": "rpds-py",
+  "version": "2026.9.1",
+  "license": "MIT",
+  "url": "https://rpds.readthedocs.io/"
+ },
+ {
+  "name": "rtree",
+  "version": "1.4.1",
+  "license": "MIT",
+  "url": "https://rtree.readthedocs.io"
+ },
+ {
+  "name": "ruff",
+  "version": "0.17.8",
+  "license": "MIT",
+  "url": "https://docs.astral.sh/ruff"
+ },
+ {
+  "name": "SecretStorage",
+  "version": "3.5.0",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/mitya57/secretstorage"
+ },
+ {
+  "name": "sniffio",
+  "version": "1.3.1",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/python-trio/sniffio"
+ },
+ {
+  "name": "snowballstemmer",
+  "version": "3.2.1",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/snowballstem/snowball"
+ },
+ {
+  "name": "sortedcontainers",
+  "version": "2.4.0",
+  "license": "Apache 2.0",
+  "url": "http://www.grantjenks.com/docs/sortedcontainers/"
+ },
+ {
+  "name": "soupsieve",
+  "version": "4.1.6",
+  "license": "MIT",
+  "url": "https://github.com/facelessuser/soupsieve"
+ },
+ {
+  "name": "Sphinx",
+  "version": "9.2.0",
+  "license": "BSD-2-Clause",
+  "url": "https://www.sphinx-doc.org/en/master/changes.html"
+ },
+ {
+  "name": "sphinxcontrib-applehelp",
+  "version": "2.0.0",
+  "license": "BSD License",
+  "url": "https://github.com/sphinx-doc/sphinxcontrib-applehelp/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "sphinxcontrib-devhelp",
+  "version": "2.0.0",
+  "license": "BSD License",
+  "url": "https://github.com/sphinx-doc/sphinxcontrib-devhelp/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "sphinxcontrib-htmlhelp",
+  "version": "2.1.0",
+  "license": "BSD License",
+  "url": "https://github.com/sphinx-doc/sphinxcontrib-htmlhelp/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "sphinxcontrib-jsmath",
+  "version": "2.0.0",
+  "license": "BSD License",
+  "url": "https://github.com/sphinx-doc/sphinxcontrib-jsmath/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "sphinxcontrib-qthelp",
+  "version": "2.0.0",
+  "license": "BSD License",
+  "url": "https://github.com/sphinx-doc/sphinxcontrib-qthelp/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "sphinxcontrib-serializinghtml",
+  "version": "2.0.0",
+  "license": "BSD License",
+  "url": "https://github.com/sphinx-doc/sphinxcontrib-serializinghtml/blob/master/CHANGES.rst"
+ },
+ {
+  "name": "spyder",
+  "version": "6.1.7",
+  "license": "MIT",
+  "url": "https://www.spyder-ide.org/"
+ },
+ {
+  "name": "spyder-kernels",
+  "version": "3.1.7",
+  "license": "MIT",
+  "url": "https://github.com/spyder-ide/spyder-kernels"
+ },
+ {
+  "name": "stack-data",
+  "version": "0.6.3",
+  "license": "MIT",
+  "url": "http://github.com/alexmojaki/stack_data"
+ },
+ {
+  "name": "superqt",
+  "version": "0.9.2",
+  "license": "BSD 3-Clause License",
+  "url": "https://pyapp-kit.github.io/superqt/"
+ },
+ {
+  "name": "text-unidecode",
+  "version": "1.3",
+  "license": "Artistic License",
+  "url": "https://github.com/kmike/text-unidecode/"
+ },
+ {
+  "name": "textdistance",
+  "version": "4.6.3",
+  "license": "MIT",
+  "url": "https://github.com/orsinium/textdistance"
+ },
+ {
+  "name": "three-merge",
+  "version": "0.1.1",
+  "license": "MIT",
+  "url": "https://github.com/spyder-ide/three-merge"
+ },
+ {
+  "name": "tinycss2",
+  "version": "1.5.1",
+  "license": "BSD License",
+  "url": "https://github.com/Kozea/tinycss2/releases"
+ },
+ {
+  "name": "tomlkit",
+  "version": "0.15.3",
+  "license": "MIT",
+  "url": "https://github.com/python-poetry/tomlkit/blob/master/CHANGELOG.md"
+ },
+ {
+  "name": "tornado",
+  "version": "6.6.2",
+  "license": "Apache-2.0",
+  "url": "http://www.tornadoweb.org/"
+ },
+ {
+  "name": "traitlets",
+  "version": "5.16.1",
+  "license": "BSD License",
+  "url": "https://github.com/ipython/traitlets"
+ },
+ {
+  "name": "truststore",
+  "version": "0.10.5",
+  "license": "MIT",
+  "url": "https://truststore.readthedocs.io"
+ },
+ {
+  "name": "turbohtml",
+  "version": "1.17.5",
+  "license": "MIT",
+  "url": "https://turbohtml.readthedocs.io/en/stable/changelog.html"
+ },
+ {
+  "name": "typing-inspection",
+  "version": "0.4.5",
+  "license": "MIT",
+  "url": "https://github.com/pydantic/typing-inspection"
+ },
+ {
+  "name": "typing_extensions",
+  "version": "4.16.0",
+  "license": "PSF-2.0",
+  "url": "https://github.com/python/typing_extensions/issues"
+ },
+ {
+  "name": "tzdata",
+  "version": "2026.6",
+  "license": "Apache-2.0",
+  "url": "https://github.com/python/tzdata"
+ },
+ {
+  "name": "ujson",
+  "version": "6.1.0",
+  "license": "BSD-3-Clause AND TCL",
+  "url": "https://github.com/ultrajson/ultrajson"
+ },
+ {
+  "name": "urllib3",
+  "version": "2.8.1",
+  "license": "MIT",
+  "url": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst"
+ },
+ {
+  "name": "watchdog",
+  "version": "7.1.1",
+  "license": "Apache-2.0",
+  "url": "https://github.com/gorakhargosh/watchdog"
+ },
+ {
+  "name": "wcwidth",
+  "version": "0.9.6",
+  "license": "MIT License",
+  "url": "https://github.com/jquast/wcwidth"
+ },
+ {
+  "name": "webencodings",
+  "version": "0.6.1",
+  "license": "BSD License",
+  "url": "https://github.com/CourtBouillon/webencodings/releases"
+ },
+ {
+  "name": "whatthepatch",
+  "version": "1.0.7",
+  "license": "MIT License",
+  "url": "https://github.com/cscorley/whatthepatch"
+ },
+ {
+  "name": "wurlitzer",
+  "version": "3.1.1",
+  "license": "MIT",
+  "url": "https://github.com/minrk/wurlitzer"
+ },
+ {
+  "name": "yapf",
+  "version": "0.43.0",
+  "license": "Apache Software License",
+  "url": "https://github.com/google/yapf"
+ },
+ {
+  "name": "yarl",
+  "version": "1.25.1",
+  "license": "Apache-2.0",
+  "url": "https://github.com/aio-libs/yarl"
+ },
+ {
+  "name": "zipp",
+  "version": "4.1.2",
+  "license": "MIT",
+  "url": "https://github.com/jaraco/zipp"
+ },
+ {
+  "name": "Blood (the language and its compiler, run as `blood`)",
+  "version": "",
+  "license": "MIT",
+  "url": "https://github.com/anomalyco/blood"
+ },
+ {
+  "name": "GNU gdb (debugger, run as a DAP server: gdb -i=dap)",
+  "version": "",
+  "license": "GPL-3.0-or-later",
+  "url": "https://www.sourceware.org/gdb/"
+ },
+ {
+  "name": "Bloodcell (the UI toolkit Bloodwork apps are built on)",
+  "version": "",
+  "license": "MIT",
+  "url": ""
+ },
+ {
+  "name": "batatui (terminal widgets of Bloodcell TUI apps)",
+  "version": "",
+  "license": "MIT",
+  "url": "https://github.com/orhun/batatui"
+ },
+ {
+  "name": "Lucide icons (the Component Palette's icons)",
+  "version": "",
+  "license": "ISC",
+  "url": "https://lucide.dev"
+ }
+]

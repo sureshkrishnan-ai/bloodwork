@@ -1,0 +1,688 @@
+namespace calculator
+
+// The calculator itself: pure Blood, no ui. The form (main_form.blood) sends it keys and shows what it says.
+//
+// An expression is kept as tokens: numbers ("#", their value in `vals`), the operators + − × ÷ ^ and
+// parentheses; `labels` is how each token is written on the expression line. The number being typed is `entry`
+// (text, as typed). `=` works the expression out with the usual precedence (^, then × ÷, then + −), so
+// 2 + 3 × 4 = 14. Numbers are shown to 15 significant digits (0.1 + 0.2 = 0.3), with digit grouping, and in
+// scientific notation when they are too large or too small to read.
+
+pub const ERR_DIV0: str = "Can't divide by zero"
+pub const ERR_INVALID: str = "Invalid input"
+pub const ERR_OVERFLOW: str = "Overflow"
+
+/// The most digits a typed number can have, and the most calculations the history keeps.
+pub const MAX_DIGITS: u64 = 15
+pub const MAX_HISTORY: u64 = 50
+
+pub const PI: f64 = 3.141592653589793
+pub const EULER: f64 = 2.718281828459045
+
+@derive(std.Json) pub struct Calc {
+    toks: Vec<str> = Vec.new<str>()
+    vals: Vec<f64> = Vec.new<f64>()
+    labels: Vec<str> = Vec.new<str>()
+    /// the number being typed ("" none); `fixed`: it came from a function, a constant, memory or a paste, so a
+    /// digit replaces it instead of adding to it; `label` is how it shows on the expression line ("sin(30)")
+    entry: str = ""
+    fixed: bool = false
+    label: str = ""
+    /// the value on the result line when nothing is being typed (the last result, or the expression so far)
+    shown: f64 = 0.0
+    /// "=" was the last key: the expression line shows `done`; a digit starts a new calculation
+    just: bool = false
+    done: str = ""
+    /// what "=" again repeats (the last operator and its right-hand number)
+    rep_op: str = ""
+    rep_val: f64 = 0.0
+    /// an error message replaces the result until the next key
+    error: str = ""
+    memory: f64 = 0.0
+    has_memory: bool = false
+    /// angles in degrees (else radians)
+    deg: bool = true
+    /// past calculations, newest first: "expression =\tresult"
+    history: Vec<str> = Vec.new<str>()
+}
+
+// ---------------------------------------------------------------------------------------------- numbers
+
+fn pow10(k: i64) -> f64 {
+    // in two halves: 10^k alone overflows for very small numbers (k up to ~330)
+    let h = k / 2
+    std.f64.pow(10.0, h.to_f64()) * std.f64.pow(10.0, (k - h).to_f64())
+}
+
+/// `a` (> 0) as 15 significant digits and the power of ten of the first one.
+fn digits_of(a: f64) -> (str, i64) {
+    let e = std.f64.floor(std.f64.log10(a)).to_i64()
+    let m = std.f64.round(a * pow10(14 - e))
+    if m >= 1000000000000000.0 {
+        e = e + 1
+        m = std.f64.round(a * pow10(14 - e))
+    } else if m < 100000000000000.0 {
+        e = e - 1
+        m = std.f64.round(a * pow10(14 - e))
+    }
+    if m >= 1000000000000000.0 {
+        // 9.999999999999999 rounds up to 10: one digit more
+        e = e + 1
+        m = 100000000000000.0
+    }
+    ("${m.to_u64()}", e)
+}
+
+fn trim_zeros(s: str) -> str {
+    let n = s.len()
+    while n > 0 && s.byte(n - 1) == 48u8 { n = n - 1 }
+    s[0..n].clone()
+}
+
+fn zeros(n: i64) -> str {
+    let z = ""
+    for _ in 0i64..n { z.push("0") }
+    z
+}
+
+/// A number as the calculator writes it, without digit grouping: 15 significant digits, no float junk
+/// (0.30000000000000004 is 0.3), scientific notation from 10^15 up and below 10^-9 ("1.5e20", "2e-12").
+pub fn number_text(x: f64) -> str {
+    if std.f64.is_nan(x) { return "NaN" }
+    if x == 0.0 { return "0" }
+    let sign = if x < 0.0 { "-" } else { "" }
+    let (d, e) = digits_of(std.f64.abs(x))
+    if e >= 15 || e < -9 {
+        let rest = trim_zeros(d[1..d.len()].clone())
+        let mant = if rest == "" { d[0..1].clone() } else { "${d[0..1]}.${rest}" }
+        return "${sign}${mant}e${e}"
+    }
+    if e >= 0 {
+        let k = (e + 1).to_u64()
+        let frac = trim_zeros(d[k..d.len()].clone())
+        let whole = d[0..k].clone()
+        if frac == "" { "${sign}${whole}" } else { "${sign}${whole}.${frac}" }
+    } else {
+        let frac = trim_zeros("${zeros(0 - e - 1)}${d}")
+        "${sign}0.${frac}"
+    }
+}
+
+/// Thousands separators in a number's whole part ("-1234567.5" -> "-1,234,567.5"); scientific notation and the
+/// typed fraction stay as they are.
+pub fn grouped(s: str) -> str {
+    if s.contains("e") || s.contains("N") { return s.clone() }
+    let neg = s.starts_with("-")
+    let body = if neg { s[1..s.len()].clone() } else { s.clone() }
+    let dot = body.find(".") ?? body.len()
+    let whole = body[0..dot].clone()
+    let out = ""
+    let n = whole.len()
+    for i in 0..n {
+        if i > 0 && (n - i) % 3 == 0 { out.push(",") }
+        out.push(whole[i..i + 1])
+    }
+    "${if neg { "-" } else { "" }}${out}${body[dot..body.len()]}"
+}
+
+/// A number written for people: number_text with digit grouping.
+pub fn show_number(x: f64) -> str { grouped(number_text(x)) }
+
+/// A number from text: what was typed ("12.", "-0") or pasted ("1,234.5", " 2e3 "); .None when it is not one.
+pub fn parse_number(text: str) -> Option<f64> {
+    let t = text.trim().replace(",", "").replace("_", "").replace(" ", "").replace("−", "-")
+    if t == "" || t == "-" { return .None }
+    // only digits, one point, a sign and an exponent
+    for i in 0..t.len() {
+        let b = t.byte(i)
+        let ok = (b >= 48u8 && b <= 57u8) || b == 46u8 || b == 45u8 || b == 43u8 || b == 101u8 || b == 69u8
+        if !ok { return .None }
+    }
+    let fixed = if t.ends_with(".") { "${t}0" } else { t.clone() }
+    let v = std.num.parse_f64(fixed) ?? std.f64.from_bits(0x7ff8000000000000u64)
+    if std.f64.is_nan(v) || std.f64.is_infinite(v) { return .None }
+    .Some(v)
+}
+
+fn digit_count(s: str) -> u64 {
+    let n = 0u64
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b >= 48u8 && b <= 57u8 { n = n + 1 }
+    }
+    n
+}
+
+// ---------------------------------------------------------------------------------------------- arithmetic
+
+/// A result, or the error that replaced it.
+pub struct Outcome {
+    v: f64 = 0.0
+    err: str = ""
+}
+
+fn checked(r: f64) -> Outcome {
+    if std.f64.is_nan(r) { return Outcome { err: ERR_INVALID } }
+    if std.f64.is_infinite(r) { return Outcome { err: ERR_OVERFLOW } }
+    // a result this close to 0 is rounding left over (sin π, 0.1 + 0.2 − 0.3)
+    Outcome { v: if std.f64.abs(r) < 0.000000000000001 { 0.0 } else { r } }
+}
+
+pub fn is_binary(t: str) -> bool { t == "+" || t == "−" || t == "×" || t == "÷" || t == "^" }
+
+fn prec(op: str) -> i64 {
+    if op == "+" || op == "−" { 1 } else if op == "×" || op == "÷" { 2 } else if op == "^" { 3 } else { 0 }
+}
+
+/// a op b.
+pub fn apply(a: f64, op: str, b: f64) -> Outcome {
+    if op == "+" { return checked(a + b) }
+    if op == "−" { return checked(a - b) }
+    if op == "×" { return checked(a * b) }
+    if op == "÷" {
+        if b == 0.0 { return Outcome { err: if a == 0.0 { ERR_INVALID } else { ERR_DIV0 } } }
+        return checked(a / b)
+    }
+    if op == "^" {
+        if a == 0.0 && b < 0.0 { return Outcome { err: ERR_DIV0 } }
+        return checked(std.f64.pow(a, b))
+    }
+    Outcome { v: b }
+}
+
+/// Works out one operator on the stacks; the error, or "".
+fn reduce(mut nums: Vec<f64>, mut ops: Vec<str>) -> str {
+    let op = ops.pop() ?? ""
+    let b = nums.pop() ?? 0.0
+    let a = nums.pop() ?? 0.0
+    let r = apply(a, op, b)
+    if r.err != "" { return r.err.clone() }
+    nums.push(r.v)
+    ""
+}
+
+/// The value of tokens (numbers, binary operators, parentheses; open ones close at the end), with precedence:
+/// ^ (right to left), then × ÷, then + −.
+pub fn evaluate(toks: Vec<str>, vals: Vec<f64>) -> Outcome {
+    let nums = Vec.new<f64>()
+    let ops = Vec.new<str>()
+    for i in 0..toks.len() {
+        let t = toks[i].clone()
+        if t == "#" {
+            nums.push(vals[i])
+        } else if t == "(" {
+            ops.push(t)
+        } else if t == ")" {
+            while ops.len() > 0 && ops[ops.len() - 1] != "(" {
+                let err = reduce(mut nums, mut ops)
+                if err != "" { return Outcome { err } }
+            }
+            if ops.len() > 0 { let _ = ops.pop() ?? "" }
+        } else {
+            while ops.len() > 0 {
+                let top = ops[ops.len() - 1].clone()
+                if top == "(" { break }
+                if prec(top) > prec(t) || (prec(top) == prec(t) && t != "^") {
+                    let err = reduce(mut nums, mut ops)
+                    if err != "" { return Outcome { err } }
+                } else {
+                    break
+                }
+            }
+            ops.push(t)
+        }
+    }
+    while ops.len() > 0 {
+        if ops[ops.len() - 1] == "(" {
+            let _ = ops.pop() ?? ""
+        } else {
+            let err = reduce(mut nums, mut ops)
+            if err != "" { return Outcome { err } }
+        }
+    }
+    if nums.len() == 0 { return Outcome {} }
+    checked(nums[nums.len() - 1])
+}
+
+fn to_radians(x: f64, deg: bool) -> f64 { if deg { x * PI / 180.0 } else { x } }
+
+/// A function of one number: sin cos tan ln log sqrt sqr inv fact (angles in degrees when `deg`).
+pub fn function(name: str, x: f64, deg: bool) -> Outcome {
+    if name == "sin" || name == "cos" || name == "tan" {
+        if deg {
+            // exact at the multiples of 90°: sin 180° is 0, tan 90° is undefined
+            let q = std.f64.rem_euclid(x, 360.0)
+            if q == 0.0 || q == 180.0 { return Outcome { v: if name == "cos" { if q == 0.0 { 1.0 } else { -1.0 } } else { 0.0 } } }
+            if q == 90.0 || q == 270.0 {
+                if name == "tan" { return Outcome { err: ERR_INVALID } }
+                return Outcome { v: if name == "sin" { if q == 90.0 { 1.0 } else { -1.0 } } else { 0.0 } }
+            }
+        }
+        let r = to_radians(x, deg)
+        if name == "sin" { return checked(std.f64.sin(r)) }
+        if name == "cos" { return checked(std.f64.cos(r)) }
+        return checked(std.f64.tan(r))
+    }
+    if name == "ln" || name == "log" {
+        if x <= 0.0 { return Outcome { err: ERR_INVALID } }
+        return checked(if name == "ln" { std.f64.ln(x) } else { std.f64.log10(x) })
+    }
+    if name == "sqrt" {
+        if x < 0.0 { return Outcome { err: ERR_INVALID } }
+        return checked(std.f64.sqrt(x))
+    }
+    if name == "sqr" { return checked(x * x) }
+    if name == "inv" {
+        if x == 0.0 { return Outcome { err: ERR_DIV0 } }
+        return checked(1.0 / x)
+    }
+    if name == "fact" {
+        if x < 0.0 || x != std.f64.floor(x) { return Outcome { err: ERR_INVALID } }
+        if x > 170.0 { return Outcome { err: ERR_OVERFLOW } }
+        let r = 1.0
+        let k = 2.0
+        while k <= x { r = r * k; k = k + 1.0 }
+        return Outcome { v: r }
+    }
+    Outcome { v: x }
+}
+
+/// How a function looks on the expression line around `inner`.
+fn function_label(name: str, inner: str) -> str {
+    let simple = !inner.contains(" ") && !inner.contains("(")
+    if name == "sqr" { return if simple { "${inner}²" } else { "(${inner})²" } }
+    if name == "fact" { return if simple { "${inner}!" } else { "(${inner})!" } }
+    if name == "inv" { return "1/(${inner})" }
+    if name == "sqrt" { return "√(${inner})" }
+    "${name}(${inner})"
+}
+
+// ---------------------------------------------------------------------------------------------- the keys
+
+fn last_tok(c: Calc) -> str { if c.toks.len() == 0 { "" } else { c.toks[c.toks.len() - 1].clone() } }
+
+fn open_parens(c: Calc) -> i64 {
+    let n = 0i64
+    for t in c.toks { if t == "(" { n = n + 1 } else if t == ")" { n = n - 1 } }
+    n
+}
+
+fn push_number(mut c: Calc, v: f64, label: str) {
+    c.toks.push("#")
+    c.vals.push(v)
+    c.labels.push(label.clone())
+}
+
+fn push_tok(mut c: Calc, t: str) {
+    c.toks.push(t.clone())
+    c.vals.push(0.0)
+    c.labels.push(t.clone())
+}
+
+fn pop_tok(mut c: Calc) {
+    let _ = c.toks.pop() ?? ""
+    let _ = c.vals.pop() ?? 0.0
+    let _ = c.labels.pop() ?? ""
+}
+
+fn entry_value(c: Calc) -> f64 { parse_number(c.entry) ?? 0.0 }
+
+/// The number being typed goes into the expression.
+fn push_entry(mut c: Calc) {
+    let label = if c.label != "" { c.label.clone() } else { grouped(c.entry) }
+    push_number(mut c, entry_value(c), label)
+    c.entry = ""
+    c.fixed = false
+    c.label = ""
+}
+
+/// Starts over from the last result (after "="): it becomes the first number of the next expression.
+fn continue_from_result(mut c: Calc) {
+    c.just = false
+    c.done = ""
+    c.toks.clear()
+    c.vals.clear()
+    c.labels.clear()
+}
+
+/// Clears the calculation (C on an empty entry, AC, Escape); memory, history and Deg/Rad stay.
+pub fn Calc.clear_all(mut c: Calc) {
+    continue_from_result(mut c)
+    c.entry = ""
+    c.fixed = false
+    c.label = ""
+    c.shown = 0.0
+    c.error = ""
+    c.rep_op = ""
+}
+
+/// C: clears the number being typed (Delete); with nothing typed (AC), the whole calculation.
+pub fn Calc.clear(mut c: Calc) {
+    if c.entry != "" && c.error == "" {
+        c.entry = ""
+        c.fixed = false
+        c.label = ""
+    } else {
+        c.clear_all()
+    }
+}
+
+/// The value the next key works on: the number being typed, else the one on the result line.
+pub fn Calc.current(c: Calc) -> f64 { if c.entry != "" { entry_value(c) } else { c.shown } }
+
+/// The result line shows the value of the expression so far (2 + 3 × shows 5); an error stops it.
+fn preview(mut c: Calc) {
+    let n = c.toks.len()
+    let end = if n > 0 && is_binary(c.toks[n - 1]) { n - 1 } else { n }
+    if end == 0 { return }
+    let r = evaluate(c.toks.slice(0, end), c.vals.slice(0, end))
+    if r.err != "" { c.error = r.err.clone(); c.done = std.text.join(c.labels, " ") } else { c.shown = r.v }
+}
+
+pub fn Calc.digit(mut c: Calc, d: str) {
+    if c.error != "" || c.just { c.clear_all() }
+    if c.fixed { c.entry = ""; c.fixed = false; c.label = "" }
+    if c.entry == "0" { c.entry = "" }
+    if c.entry == "-0" { c.entry = "-" }
+    if digit_count(c.entry) >= MAX_DIGITS { return }
+    // after a closing parenthesis a number starts a new term: ")" then 2 means × 2
+    if c.entry == "" && last_tok(c) == ")" { push_tok(mut c, "×") }
+    c.entry.push(d)
+}
+
+pub fn Calc.point(mut c: Calc) {
+    if c.error != "" || c.just { c.clear_all() }
+    if c.fixed { c.entry = ""; c.fixed = false; c.label = "" }
+    if c.entry.contains(".") { return }
+    if c.entry == "" { c.entry = "0." } else if c.entry == "-" { c.entry = "-0." } else { c.entry.push(".") }
+}
+
+/// + − × ÷ ^: a second operator in a row replaces the first.
+pub fn Calc.operator(mut c: Calc, o: str) {
+    if c.error != "" { return }
+    if c.just {
+        let r = c.shown
+        continue_from_result(mut c)
+        if c.entry == "" { push_number(mut c, r, number_text(r)) }
+    }
+    if c.entry != "" {
+        push_entry(mut c)
+    } else if c.toks.len() == 0 {
+        push_number(mut c, c.shown, number_text(c.shown))
+    } else {
+        let last = last_tok(c)
+        if is_binary(last) {
+            let n = c.toks.len() - 1
+            let _ok = try { c.toks.set(n, o.clone())?; c.labels.set(n, o.clone())?; true } catch { _ => false }
+            return
+        }
+        if last == "(" { return }
+    }
+    push_tok(mut c, o)
+    preview(mut c)
+}
+
+pub fn Calc.open_paren(mut c: Calc) {
+    if c.error != "" || c.just { c.clear_all() }
+    if c.entry != "" {
+        push_entry(mut c)
+        push_tok(mut c, "×")
+    } else {
+        let last = last_tok(c)
+        if last == "#" || last == ")" { push_tok(mut c, "×") }
+    }
+    push_tok(mut c, "(")
+}
+
+pub fn Calc.close_paren(mut c: Calc) {
+    if c.error != "" || c.just || open_parens(c) <= 0 { return }
+    if c.entry != "" {
+        push_entry(mut c)
+    } else {
+        let last = last_tok(c)
+        if last == "(" { return }
+        if is_binary(last) { push_number(mut c, c.shown, number_text(c.shown)) }
+    }
+    push_tok(mut c, ")")
+    preview(mut c)
+}
+
+fn add_history(mut c: Calc, expr: str, v: f64) {
+    let line = "${expr}\t${number_text(v)}"
+    let _ok = try { c.history.insert(0, line)?; true } catch { _ => false }
+    while c.history.len() > MAX_HISTORY { let _ = c.history.pop() ?? "" }
+}
+
+fn finish(mut c: Calc, expr: str, r: Outcome) {
+    c.toks.clear()
+    c.vals.clear()
+    c.labels.clear()
+    c.entry = ""
+    c.fixed = false
+    c.label = ""
+    c.done = expr.clone()
+    c.just = true
+    if r.err != "" {
+        c.error = r.err.clone()
+        c.rep_op = ""
+        return
+    }
+    c.shown = r.v
+    add_history(mut c, expr, r.v)
+}
+
+/// "=": works the expression out. Pressed again it repeats the last operation (2 + 3 = = gives 5, then 8).
+pub fn Calc.equals(mut c: Calc) {
+    if c.error != "" { return }
+    if c.just {
+        if c.rep_op == "" { return }
+        let expr = "${show_number(c.shown)} ${c.rep_op} ${show_number(c.rep_val)} ="
+        finish(mut c, expr, apply(c.shown, c.rep_op, c.rep_val))
+        return
+    }
+    if c.entry != "" {
+        push_entry(mut c)
+    } else {
+        let last = last_tok(c)
+        // 5 + = is 5 + 5 (the number on the result line); a lone number is itself
+        if c.toks.len() == 0 || is_binary(last) || last == "(" { push_number(mut c, c.shown, show_number(c.shown)) }
+    }
+    let open = open_parens(c)
+    for _ in 0i64..open { push_tok(mut c, ")") }
+    let n = c.toks.len()
+    if n >= 3 && c.toks[n - 1] == "#" && is_binary(c.toks[n - 2]) {
+        c.rep_op = c.toks[n - 2].clone()
+        c.rep_val = c.vals[n - 1]
+    } else {
+        c.rep_op = ""
+    }
+    let expr = "${std.text.join(c.labels, " ")} ="
+    let r = evaluate(c.toks, c.vals)
+    finish(mut c, expr, r)
+}
+
+/// %: in a + or − it is that percent of the number before (50 + 10 % adds 5); otherwise it divides by 100.
+pub fn Calc.percent(mut c: Calc) {
+    if c.error != "" { return }
+    let x = c.current()
+    if c.just { continue_from_result(mut c) }
+    let n = c.toks.len()
+    let r = x / 100.0
+    if n >= 2 && (c.toks[n - 1] == "+" || c.toks[n - 1] == "−") {
+        let base = evaluate(c.toks.slice(0, n - 1), c.vals.slice(0, n - 1))
+        if base.err == "" { r = base.v * x / 100.0 }
+    }
+    let v = checked(r)
+    c.entry = number_text(v.v)
+    c.fixed = true
+    c.label = show_number(v.v)
+}
+
+/// ±: the sign of the number being typed (or of the result).
+pub fn Calc.negate(mut c: Calc) {
+    if c.error != "" { return }
+    if c.just || (c.entry == "" && c.toks.len() == 0 && c.shown != 0.0) {
+        let x = 0.0 - c.shown
+        continue_from_result(mut c)
+        c.entry = number_text(x)
+        c.fixed = true
+        c.label = ""
+        return
+    }
+    if c.fixed {
+        c.entry = number_text(0.0 - entry_value(c))
+        c.label = if c.label != "" { "−(${c.label})" } else { "" }
+        return
+    }
+    if c.entry == "" { c.entry = "-0"; return }
+    c.entry = if c.entry.starts_with("-") { c.entry[1..c.entry.len()].clone() } else { "-${c.entry}" }
+}
+
+/// A function of the current number: sin cos tan ln log sqrt sqr inv fact.
+pub fn Calc.function(mut c: Calc, name: str) {
+    if c.error != "" { return }
+    let x = c.current()
+    let inner = if c.entry != "" && c.label != "" { c.label.clone() } else if c.entry != "" { grouped(c.entry) } else { show_number(x) }
+    if c.just { continue_from_result(mut c) }
+    let r = function(name, x, c.deg)
+    let label = function_label(name, inner)
+    if r.err != "" {
+        c.error = r.err.clone()
+        c.done = "${std.text.join(c.labels, " ")} ${label}".trim()
+        return
+    }
+    c.entry = number_text(r.v)
+    c.fixed = true
+    c.label = label
+}
+
+/// A value put in as the number being typed: π, e, memory recall, a history item, a paste.
+pub fn Calc.put(mut c: Calc, v: f64, label: str) {
+    if c.error != "" || c.just { c.clear_all() }
+    c.entry = number_text(v)
+    c.fixed = true
+    c.label = label.clone()
+}
+
+/// ⌫: the last digit typed; with nothing typed, the last operator. After "=" it clears the expression line.
+pub fn Calc.backspace(mut c: Calc) {
+    if c.error != "" { c.clear_all(); return }
+    if c.just { c.done = ""; return }
+    if c.entry != "" {
+        if c.fixed {
+            c.entry = ""
+            c.fixed = false
+            c.label = ""
+        } else {
+            c.entry = c.entry[0..c.entry.len() - 1].clone()
+            if c.entry == "-" || c.entry == "-0" { c.entry = "" }
+        }
+        return
+    }
+    if c.toks.len() == 0 { return }
+    pop_tok(mut c)
+    // the number before the operator can be typed on again
+    if last_tok(c) == "#" {
+        let n = c.toks.len() - 1
+        let v = c.vals[n]
+        let label = c.labels[n].clone()
+        pop_tok(mut c)
+        c.entry = number_text(v)
+        c.fixed = label != grouped(c.entry)
+        c.label = if c.fixed { label } else { "" }
+    }
+    preview(mut c)
+}
+
+pub fn Calc.memory_clear(mut c: Calc) { c.memory = 0.0; c.has_memory = false }
+pub fn Calc.memory_add(mut c: Calc) { if c.error == "" { c.memory = c.memory + c.current(); c.has_memory = true } }
+pub fn Calc.memory_subtract(mut c: Calc) { if c.error == "" { c.memory = c.memory - c.current(); c.has_memory = true } }
+pub fn Calc.memory_recall(mut c: Calc) { if c.has_memory { c.put(c.memory, "") } }
+
+/// A pasted number (digit grouping and spaces allowed); false when the text is not a number.
+pub fn Calc.paste(mut c: Calc, text: str) -> bool {
+    let .Some(v) = parse_number(text) else { return false }
+    c.put(v, "")
+    true
+}
+
+/// A key from the keyboard, by name: 0-9 . , + - * / ^ ( ) % = Enter Backspace Escape Delete. False when the
+/// calculator has no use for it.
+pub fn Calc.key(mut c: Calc, k: str) -> bool {
+    if k.len() == 1 && k.byte(0) >= 48u8 && k.byte(0) <= 57u8 { c.digit(k); return true }
+    if k == "." || k == "," { c.point(); return true }
+    if k == "+" { c.operator("+"); return true }
+    if k == "-" || k == "−" { c.operator("−"); return true }
+    if k == "*" || k == "x" || k == "×" { c.operator("×"); return true }
+    if k == "/" || k == "÷" { c.operator("÷"); return true }
+    if k == "^" { c.operator("^"); return true }
+    if k == "(" { c.open_paren(); return true }
+    if k == ")" { c.close_paren(); return true }
+    if k == "%" { c.percent(); return true }
+    if k == "=" || k == "Enter" { c.equals(); return true }
+    if k == "Backspace" { c.backspace(); return true }
+    if k == "Escape" { c.clear_all(); return true }
+    if k == "Delete" { c.clear(); return true }
+    false
+}
+
+/// Keys typed one after another ("2+3*4=" ; "C" for C, "<" for ⌫, "n" for ±).
+pub fn Calc.keys(mut c: Calc, text: str) {
+    for i in 0..text.len() {
+        let k = text[i..i + 1].clone()
+        if k == "C" { c.clear() } else if k == "<" { c.backspace() } else if k == "n" { c.negate() } else { let _ = c.key(k) }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- what to show
+
+/// The result line: the number being typed, the result, or an error.
+pub fn Calc.display(c: Calc) -> str {
+    if c.error != "" { return c.error.clone() }
+    if c.entry != "" { return grouped(c.entry) }
+    show_number(c.shown)
+}
+
+/// The expression line above it ("2 + 3 ×", "2 + 3 × 4 =").
+pub fn Calc.expression(c: Calc) -> str {
+    if c.just || c.error != "" { return c.done.clone() }
+    let s = std.text.join(c.labels, " ")
+    if c.fixed && c.label != "" { s = "${s} ${c.label}".trim() }
+    s
+}
+
+/// "C" while a number is being typed (it clears that number), else "AC" (it clears everything).
+pub fn Calc.clear_caption(c: Calc) -> str { if c.entry != "" && c.error == "" { "C" } else { "AC" } }
+
+/// The history as list lines ("2 + 3 × 4 = 14"), newest first.
+pub fn Calc.history_lines(c: Calc) -> str {
+    let lines = Vec.new<str>()
+    for h in c.history {
+        let tab = h.find("\t") ?? h.len()
+        let v = parse_number(h[tab..h.len()]) ?? 0.0
+        lines.push("${h[0..tab]} ${show_number(v)}")
+    }
+    std.text.join(lines, "\n")
+}
+
+/// History item `i`'s result becomes the number being typed.
+pub fn Calc.use_history(mut c: Calc, i: i64) {
+    if i < 0 || i.to_u64() >= c.history.len() { return }
+    let h = c.history[i.to_u64()].clone()
+    let tab = h.find("\t") ?? h.len()
+    let v = parse_number(h[tab..h.len()]) ?? 0.0
+    c.put(v, "")
+}
+
+pub fn Calc.clear_history(mut c: Calc) { c.history.clear() }
+
+/// The history as a file's text (a calculation a line), and back.
+pub fn Calc.history_file(c: Calc) -> str { std.text.join(c.history, "\n") }
+
+pub fn Calc.load_history(mut c: Calc, text: str) {
+    c.history.clear()
+    for line in text.split("\n") {
+        if !line.contains("\t") || c.history.len() >= MAX_HISTORY { continue }
+        c.history.push(line.clone())
+    }
+}

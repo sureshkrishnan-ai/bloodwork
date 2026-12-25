@@ -1,0 +1,642 @@
+namespace system_settings
+
+// Settings on Linux: the machine's own settings (sysapi.blood says where each comes from). The view asks for the
+// files and tool outputs of the page shown (Ui.watch, Ui.exec); a change is an Act: its command runs once
+// (cell.run_sys), then the page reads again. Risky changes ask first.
+
+pub const SYS_SECTIONS: [str; 9] = ["Network", "Bluetooth", "Sound", "Displays", "Appearance", "Date & time", "Power", "Users", "About"]
+pub const SYS_ICONS: [str; 9] = ["cell:network", "cell:link", "cell:bars", "cell:window", "cell:palette", "cell:clock", "cell:bolt", "cell:users", "cell:info"]
+/// Which pages change the system (the others only show it).
+pub const SYS_WRITES: [bool; 9] = [true, true, true, false, true, true, true, false, true]
+const SYS_INDEX: str = "0\tWi-Fi\twifi wireless network join password\n0\tEthernet\tethernet wired ip address dns gateway\n1\tBluetooth\tbluetooth pair connect devices\n2\tOutput\tsound speaker volume mute output\n2\tInput\tmicrophone input volume mute\n3\tDisplays\tdisplay monitor screen resolution brightness\n4\tDark style\tdark light theme style appearance\n4\tAccent colour\taccent colour color\n4\tText size\ttext size scaling font\n4\tAnimations\tanimations motion\n5\tTime zone\ttime zone date clock\n5\tAutomatic time\tntp automatic time sync\n5\t24-hour clock\tclock format 24\n6\tBattery\tbattery power charge\n6\tPower mode\tpower profile performance saver balanced\n7\tUsers\tusers accounts admin\n8\tComputer name\thostname computer name\n8\tAbout\tabout os kernel cpu memory disk version"
+
+const SCALES: [str; 5] = ["1.0", "1.1", "1.25", "1.5", "2.0"]
+
+/// A change waiting to run: its Ui.exec key, the command, and what it does (for the toast).
+pub struct Act {
+    key: str = ""
+    args: Vec<str> = Vec.new<str>()
+    label: str = ""
+}
+
+/// What was read: tool outputs and file texts, by name (parsed when shown).
+pub struct Sys {
+    texts: Map<str, str> = Map.new<str, str>()
+    /// a tool's error, by read name
+    errs: Map<str, str> = Map.new<str, str>()
+    /// read names whose answer came
+    got: Map<str, bool> = Map.new<str, bool>()
+}
+
+pub fn Sys.text(y: Sys, name: str) -> str { y.texts.lookup(name) ?? "" }
+pub fn Sys.has(y: Sys, name: str) -> bool { y.got.contains(name) }
+pub fn Sys.err(y: Sys, name: str) -> str { y.errs.lookup(name) ?? "" }
+
+
+/// The app's look follows the system: light or dark from gsettings' color-scheme once it is read (`sys_dark`, what
+/// the host started with, until then), with GNOME's accent colour (blue when none is set).
+pub fn sys_theme(y: Sys, sys_dark: bool) -> cell.Theme {
+    let scheme = unquote(y.text("scheme"))
+    let dark = if scheme == "" { sys_dark } else { scheme == "prefer-dark" }
+    let t = app_theme(dark)
+    let acc = unquote(y.text("accent"))
+    if acc != "" && acc != "blue" {
+        t.accent = gn_colour(acc)
+        t.on_accent = if dark { "#111113" } else { "#ffffff" }
+    }
+    t
+}
+
+/// The searches on Linux: (section, name) pairs.
+pub fn sys_search(q: str) -> Vec<(i64, str)> {
+    let out = Vec.new<(i64, str)>()
+    let ql = q.trim().lower()
+    if ql == "" { return out }
+    for l in SYS_INDEX.split("\n") {
+        let f = l.split("\t")
+        if f.len() < 3 { continue }
+        if f[1].lower().contains(ql) || f[2].contains(ql) { out.push((int(f[0], 0), f[1].clone())) }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------- reads
+
+fn rd(s: Settings, mut ui: cell.Ui, name: str, args: Vec<str>) { ui.exec("r${s.round}.${name}", args) }
+
+/// The files and tool outputs the page shown needs.
+pub fn ask_reads(s: Settings, mut ui: cell.Ui) {
+    let r = s.root.clone()
+    let sec = s.section
+    // the app's look follows the system on every page
+    rd(s, mut ui, "scheme", read_gsetting("org.gnome.desktop.interface", "color-scheme"))
+    rd(s, mut ui, "accent", read_gsetting("org.gnome.desktop.interface", "accent-color"))
+    ui.watch("hostname", "${r}/proc/sys/kernel/hostname")
+    ui.watch("os", "${r}/etc/os-release")
+    if sec == 0 {
+        rd(s, mut ui, "devices", read_devices())
+        rd(s, mut ui, "radio", read_wifi_radio())
+        rd(s, mut ui, "wifi", read_wifi_list())
+    } else if sec == 1 {
+        ui.watch("bt_hw", "${r}/sys/class/bluetooth/*/uevent")
+        if s.sys.text("bt_hw") != "" {
+            rd(s, mut ui, "bt_svc", read_bt_service())
+            if s.sys.text("bt_svc").trim() == "active" {
+                rd(s, mut ui, "bt_show", read_bt_show())
+                rd(s, mut ui, "bt_all", read_bt_devices(""))
+                rd(s, mut ui, "bt_paired", read_bt_devices("Paired"))
+                rd(s, mut ui, "bt_conn", read_bt_devices("Connected"))
+            }
+        }
+    } else if sec == 2 {
+        rd(s, mut ui, "sinks", read_audio("sink"))
+        rd(s, mut ui, "sources", read_audio("source"))
+        rd(s, mut ui, "def_sink", read_audio_default("sink"))
+        rd(s, mut ui, "def_source", read_audio_default("source"))
+    } else if sec == 3 {
+        ui.watch("drm_status", "${r}/sys/class/drm/*/status")
+        ui.watch("drm_enabled", "${r}/sys/class/drm/*/enabled")
+        ui.watch("drm_modes", "${r}/sys/class/drm/*/modes")
+        ui.watch("bl", "${r}/sys/class/backlight/*/brightness")
+        ui.watch("bl_max", "${r}/sys/class/backlight/*/max_brightness")
+        rd(s, mut ui, "scale", read_gsetting("org.gnome.desktop.interface", "text-scaling-factor"))
+    } else if sec == 4 {
+        rd(s, mut ui, "font", read_gsetting("org.gnome.desktop.interface", "font-name"))
+        rd(s, mut ui, "mono", read_gsetting("org.gnome.desktop.interface", "monospace-font-name"))
+        rd(s, mut ui, "scale", read_gsetting("org.gnome.desktop.interface", "text-scaling-factor"))
+        rd(s, mut ui, "anim", read_gsetting("org.gnome.desktop.interface", "enable-animations"))
+        rd(s, mut ui, "preset", read_dconf("/org/crabos/appearance/preset"))
+    } else if sec == 5 {
+        rd(s, mut ui, "time", read_time())
+        rd(s, mut ui, "clockfmt", read_gsetting("org.gnome.desktop.interface", "clock-format"))
+        // the zone list once (it does not change)
+        if !s.sys.has("zones") { ui.exec("r0.zones", read_zones()) }
+    } else if sec == 6 {
+        ui.watch("power", "${r}/sys/class/power_supply/*/uevent")
+        rd(s, mut ui, "profile", read_profile())
+        rd(s, mut ui, "profiles", read_profiles())
+    } else if sec == 7 {
+        ui.watch("passwd", "${r}/etc/passwd")
+        ui.watch("group", "${r}/etc/group")
+    } else {
+        ui.watch("kernel", "${r}/proc/sys/kernel/osrelease")
+        ui.watch("cpuinfo", "${r}/proc/cpuinfo")
+        ui.watch("meminfo", "${r}/proc/meminfo")
+        ui.watch("uptime", "${r}/proc/uptime")
+        rd(s, mut ui, "disk", read_disk())
+    }
+    for a in s.acts { ui.exec(a.key, a.args.clone()) }
+}
+
+/// A read came (a watched file, or a tool's output): kept by its name.
+pub fn take_read(mut s: Settings, e: cell.Event) {
+    if e.kind == "file" {
+        s.sys.texts.insert(e.key.clone(), e.text.clone())
+        s.sys.got.insert(e.key.clone(), true)
+        return
+    }
+    if e.kind != "exec" { return }
+    if e.key.starts_with("a") { act_done(mut s, e); return }
+    let dot = e.key.find(".") ?? e.key.len()
+    if dot >= e.key.len() { return }
+    let name = e.key[dot + 1..e.key.len()].clone()
+    s.sys.got.insert(name.clone(), true)
+    if e.index == 0 {
+        s.sys.texts.insert(name.clone(), e.text.clone())
+        let _ = s.sys.errs.remove(name)
+    } else {
+        // a tool that is missing or failed: its page says so
+        s.sys.texts.insert(name.clone(), if name == "bt_svc" { e.text.clone() } else { "" })
+        s.sys.errs.insert(name.clone(), tool_error(e.err, e.text))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- changes
+
+/// Asks for a change: its command runs once (the view asks for it until its event comes).
+pub fn act(mut s: Settings, label: str, args: Vec<str>) {
+    s.next_act = s.next_act + 1
+    s.acts.push(Act { key: "a${s.next_act}", args: args.clone(), label: label.clone() })
+}
+
+fn act_done(mut s: Settings, e: cell.Event) {
+    let left = Vec.new<Act>()
+    let label = ""
+    for a in s.acts { if a.key == e.key { label = a.label.clone() } else { left.push(a.clone()) } }
+    s.acts = left
+    if label == "" { return }
+    if e.index == 0 { say(mut s, label) }
+    else if e.index == 127 { say(mut s, "Could not run it: ${tool_error(e.err, e.text)}") }
+    else { say(mut s, "Not changed: ${tool_error(e.err, e.text)}") }
+    // read the page again
+    s.round = s.round + 1
+}
+
+/// The text a confirm dialog shows for `what`: (title, message).
+pub fn confirm_text(s: Settings, what: str) -> (str, str) {
+    if what == "wifi_off" { return ("Turn Wi-Fi off?", "Wireless connections end until Wi-Fi is on again.") }
+    if what.starts_with("down:") { return ("Disconnect ${what[5..what.len()]}?", "Its connection ends now; it reconnects when you press Connect.") }
+    if what.starts_with("btrm:") { return ("Forget this device?", "It must be paired again to use it.") }
+    if what == "host" { return ("Rename this computer?", "The computer is called “${s.host_new}” on the network from now on. An administrator's password may be asked for.") }
+    if what == "zone" { return ("Change the time zone?", "Clocks show the time in ${s.zone_new}. An administrator's password may be asked for.") }
+    ("", "")
+}
+
+fn confirmed(mut s: Settings, what: str) {
+    if what == "wifi_off" { s.sys.texts.insert("radio", "disabled"); act(mut s, "Wi-Fi turned off", do_wifi_radio(false)) }
+    else if what.starts_with("down:") { let d = what[5..what.len()].clone(); act(mut s, "${d} disconnected", do_device(d, false)) }
+    else if what.starts_with("btrm:") { let m = what[5..what.len()].clone(); act(mut s, "Device forgotten", do_bt("remove", m)) }
+    else if what == "host" { act(mut s, "Computer renamed to ${s.host_new}", do_hostname(s.host_new)) }
+    else if what == "zone" { act(mut s, "Time zone is now ${s.zone_new}", do_timezone(s.zone_new)) }
+}
+
+/// The events of the Linux pages.
+pub fn on_sys(mut s: Settings, e: cell.Event) {
+    take_read(mut s, e)
+    if e.ticked() {
+        // read the page again every 3 ticks (6 s); files are read on every tick by the host
+        s.ticks = s.ticks + 1
+        if e.text != "" { s.now = int(e.text, s.now) }
+        if s.ticks % 3 == 0 { s.round = s.round + 1 }
+        return
+    }
+    if e.clock() { s.now = int(e.text, 0); return }
+    if e.chosen("confirm") {
+        let what = s.confirm.clone()
+        s.confirm = ""
+        if e.index == 1 { confirmed(mut s, what) }
+        return
+    }
+    if e.pressed("refresh") { s.round = s.round + 1; say(mut s, "Read again") }
+    // network
+    if e.pressed("wifi_radio") {
+        if s.sys.text("radio").trim() == "enabled" { s.confirm = "wifi_off" }
+        else { s.sys.texts.insert("radio", "enabled"); act(mut s, "Wi-Fi turned on", do_wifi_radio(true)) }
+    }
+    if e.pressed("rescan") { act(mut s, "Looking for networks", do_wifi_rescan()) }
+    let nets = parse_wifi(s.sys.text("wifi"))
+    for k in 0..nets.len() { if e.pressed("net${k}") { s.join_ssid = if nets[k].active { "" } else { nets[k].ssid.clone() }; s.join_pw = "" } }
+    if e.changed("join_pw") { s.join_pw = e.text.clone() }
+    if e.pressed("join_cancel") { s.join_ssid = ""; s.join_pw = "" }
+    if e.pressed("join") {
+        if !ssid_ok(s.join_ssid) { say(mut s, "That network name cannot be joined here") }
+        else if !wifi_password_ok(s.join_pw) { say(mut s, "A Wi-Fi password has 8 to 63 characters") }
+        else { act(mut s, "Joined ${s.join_ssid}", do_wifi_join(s.join_ssid, s.join_pw)); s.join_ssid = ""; s.join_pw = "" }
+    }
+    let devs = parse_devices(s.sys.text("devices"))
+    for k in 0..devs.len() {
+        if e.pressed("dev_up${k}") { act(mut s, "${devs[k].name} connected", do_device(devs[k].name, true)) }
+        if e.pressed("dev_down${k}") { s.confirm = "down:${devs[k].name}" }
+    }
+    // bluetooth
+    let (_n, powered, _d) = parse_bt_show(s.sys.text("bt_show"))
+    if e.pressed("bt_power") { act(mut s, if powered { "Bluetooth turned off" } else { "Bluetooth turned on" }, do_bt_power(!powered)) }
+    if e.pressed("bt_scan") { act(mut s, "Looked for devices", do_bt_scan()) }
+    let bts = bt_list(s.sys)
+    for k in 0..bts.len() {
+        let d = bts[k].clone()
+        if e.pressed("bt_c${k}") { if d.connected { act(mut s, "${d.name} disconnected", do_bt("disconnect", d.mac)) } else { act(mut s, "${d.name} connected", do_bt("connect", d.mac)) } }
+        if e.pressed("bt_p${k}") { act(mut s, "${d.name} paired", do_bt("pair", d.mac)) }
+        if e.pressed("bt_r${k}") { s.confirm = "btrm:${d.mac}" }
+    }
+    // sound
+    for kind in ["sink", "source"] {
+        let devs2 = parse_pactl(s.sys.text("${kind}s"))
+        let def = s.sys.text("def_${kind}").trim()
+        let cur = audio_current(devs2, def)
+        if e.chosen("dev_${kind}") && e.index >= 0 && e.index.to_u64() < devs2.len() {
+            let n = devs2[e.index.to_u64()].name.clone()
+            s.sys.texts.insert("def_${kind}", n.clone())
+            act(mut s, "${devs2[e.index.to_u64()].desc} chosen", do_audio_default(kind, n))
+        }
+        if cur >= 0 {
+            let d = devs2[cur.to_u64()].clone()
+            if e.changed("vol_${kind}") { act(mut s, "Volume ${numf(e.text, 0.0).to_i64()}%", do_audio_volume(kind, d.name, numf(e.text, 0.0).to_i64())) }
+            if e.pressed("mute_${kind}") { act(mut s, if d.muted { "Sound on" } else { "Muted" }, do_audio_mute(kind, d.name, !d.muted)) }
+        }
+    }
+    // appearance
+    if e.chosen("scheme") { s.sys.texts.insert("scheme", if e.index == 0 { "'prefer-dark'" } else { "'default'" }); act(mut s, if e.index == 0 { "Dark style" } else { "Light style" }, do_dark(e.index == 0)) }
+    for k in 0..9u64 { if e.pressed("gacc${k}") { s.sys.texts.insert("accent", "'${GN_ACCENTS[k]}'"); act(mut s, "Accent colour: ${GN_ACCENTS[k]}", do_accent(GN_ACCENTS[k])) } }
+    if e.chosen("scale") && e.index >= 0 && e.index < 5 { act(mut s, "Text size ×${SCALES[e.index.to_u64()]}", do_text_scale(SCALES[e.index.to_u64()])) }
+    if e.pressed("anim") { let on = s.sys.text("anim").trim() == "true"; act(mut s, if on { "Animations off" } else { "Animations on" }, do_animations(!on)) }
+    if e.chosen("preset") {
+        let ps = CRAB_PRESETS.split("\n")
+        if e.index >= 0 && e.index.to_u64() < ps.len() { act(mut s, "CrabOS theme: ${ps[e.index.to_u64()]}", do_crabos_preset(ps[e.index.to_u64()])) }
+    }
+    // date and time
+    if e.pressed("ntp") { let on = kv(s.sys.text("time"), "NTP") == "yes"; act(mut s, if on { "Automatic time off" } else { "Automatic time on" }, do_ntp(!on)) }
+    if e.pressed("clock24") { let on = unquote(s.sys.text("clockfmt")) == "24h"; act(mut s, if on { "12-hour clock" } else { "24-hour clock" }, do_clock24(!on)) }
+    if e.changed("zone_new") { s.zone_new = e.text.trim() }
+    if e.pressed("zone_set") {
+        if !word_ok(s.zone_new) || !zone_known(s.sys, s.zone_new) { say(mut s, "“${s.zone_new}” is not a time zone (like Europe/Paris)") }
+        else { s.confirm = "zone" }
+    }
+    // power
+    let profs = parse_profiles(s.sys.text("profiles"))
+    if e.chosen("profile") && e.index >= 0 && e.index.to_u64() < profs.len() {
+        let p = profs[e.index.to_u64()].clone()
+        s.sys.texts.insert("profile", p.clone())
+        act(mut s, "Power mode: ${p}", do_profile(p))
+    }
+    // about
+    if e.changed("host_new") { s.host_new = e.text.trim().lower() }
+    if e.pressed("host_set") {
+        if !hostname_ok(s.host_new) { say(mut s, "A computer name has a-z, 0-9 and - only (up to 63)") }
+        else { s.confirm = "host" }
+    }
+}
+
+pub fn zone_known(y: Sys, z: str) -> bool {
+    if !y.has("zones") { return true }
+    for l in y.text("zones").split("\n") { if l.trim() == z { return true } }
+    false
+}
+
+/// The default device's place in the list (-1: none).
+pub fn audio_current(devs: Vec<AudioDev>, def: str) -> i64 {
+    for k in 0..devs.len() { if devs[k].name == def { return k.to_i64() } }
+    if devs.len() > 0 { 0 } else { -1 }
+}
+
+/// Bluetooth devices with their paired / connected marks.
+pub fn bt_list(y: Sys) -> Vec<BtDev> {
+    let all = parse_bt_devices(y.text("bt_all"))
+    let paired = y.text("bt_paired")
+    let conn = y.text("bt_conn")
+    for k in 0..all.len() {
+        all[k].paired = paired.contains(all[k].mac)
+        all[k].connected = conn.contains(all[k].mac)
+    }
+    all
+}
+
+// ---------------------------------------------------------------------------------------------- pages
+
+fn card(mut ui: cell.Ui, title: str, light: bool, body: |mut cell.Ui| -> ()) { group(mut ui, title, look_of(!light).card, body) }
+
+/// A line of a name and a value.
+fn fact(mut ui: cell.Ui, name: str, value: str) {
+    ui.row(cell.Layout { gap: 12.0, align: "center" }) { mut ui =>
+        ui.caption(name)
+        ui.spacer()
+        ui.label(if value == "" { "—" } else { value })
+    }
+}
+
+/// Why a page has nothing to show.
+fn missing(mut ui: cell.Ui, title: str, why: str) { ui.alert("info", title, why) }
+
+pub fn sys_page(s: Settings, mut ui: cell.Ui) {
+    let y = s.sys
+    let light = !ui.theme.dark
+    let sec = s.section
+    if ui.w >= 720.0 {
+        ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+            ui.icon(SYS_ICONS[sec.to_u64()], 24.0)
+            ui.style("color", ui.theme.accent)
+            ui.title(SYS_SECTIONS[sec.to_u64()])
+            ui.spacer()
+            ui.badge(if SYS_WRITES[sec.to_u64()] { "changes the system" } else { "read only" })
+            ui.button("refresh", "Read again")
+        }
+    }
+    if s.fake_dir != "" { ui.alert("warning", "Fake mode", "Nothing on this computer changes: commands go to commands.log in the fake folder (CELL_SETTINGS_FAKE) and are answered from its cmd folder.") }
+    if sec == 0 { network_page(s, mut ui, light) }
+    else if sec == 1 { bluetooth_page(s, mut ui, light) }
+    else if sec == 2 { sound_page(s, mut ui, light) }
+    else if sec == 3 { displays_page(s, mut ui, light) }
+    else if sec == 4 { appearance_page(s, mut ui, light) }
+    else if sec == 5 { time_page(s, mut ui, light) }
+    else if sec == 6 { power_page(s, mut ui, light) }
+    else if sec == 7 { users_page(s, mut ui, light) }
+    else { about_page(s, mut ui, light) }
+}
+
+fn network_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    if y.err("devices") != "" { missing(mut ui, "NetworkManager is not answering", y.err("devices")); return }
+    let devs = parse_devices(y.text("devices"))
+    let has_wifi = false
+    for d in devs { if d.kind == "wifi" { has_wifi = true } }
+    card(mut ui, "Wi-Fi", light, { mut ui =>
+        let on = y.text("radio").trim() == "enabled"
+        if has_wifi { row(mut ui, "Wi-Fi", if on { "On" } else { "Off" }, { mut ui => ui.switch("wifi_radio", "", on) }) }
+        else { ui.caption("This computer has no Wi-Fi adapter.") }
+        if has_wifi && on {
+            let nets = parse_wifi(y.text("wifi"))
+            if nets.len() == 0 { ui.caption("No networks found yet.") }
+            for k in 0..nets.len() {
+                let n = nets[k].clone()
+                ui.tap_row("net${k}", cell.Layout { gap: 10.0, pad: 8.0, radius: 8.0, align: "center", cls: "hover:bg-[${look_of(ui.theme.dark).hover}]" }) { mut ui =>
+                    ui.icon("cell:network", 16.0)
+                    ui.label(n.ssid)
+                    if n.active { ui.badge("connected") }
+                    ui.spacer()
+                    if n.security != "" && n.security != "--" { ui.icon("cell:lock", 14.0) }
+                    ui.caption("${n.signal}%")
+                }
+                if s.join_ssid == n.ssid && !n.active {
+                    ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+                        if n.security != "" && n.security != "--" { ui.col(cell.Layout { grow: true }) { mut ui => ui.password("join_pw", s.join_pw, "Password for ${n.ssid}") } }
+                        else { ui.caption("An open network"); ui.spacer() }
+                        ui.button("join_cancel", "Cancel")
+                        ui.primary("join", "Join")
+                    }
+                }
+            }
+            ui.row(cell.Layout { gap: 8.0 }) { mut ui => ui.spacer(); ui.button("rescan", "Look for networks") }
+        }
+    })
+    card(mut ui, "Connections", light, { mut ui =>
+        let shown = 0i64
+        for k in 0..devs.len() {
+            let d = devs[k].clone()
+            if d.kind == "loopback" || d.kind == "bridge" || d.kind == "tun" || d.kind == "wifi-p2p" { continue }
+            if shown > 0 { ui.divider() }
+            shown = shown + 1
+            ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+                ui.icon(if d.kind == "wifi" { "cell:network" } else { "cell:link" }, 18.0)
+                ui.col(cell.Layout { gap: 2.0, grow: true }) { mut ui =>
+                    ui.label(if d.conn != "" { d.conn.clone() } else { d.name.clone() })
+                    ui.caption("${d.name} · ${d.kind} · ${d.state}")
+                }
+                if d.state.starts_with("connected") { ui.button("dev_down${k}", "Disconnect") }
+                else if d.state == "disconnected" { ui.button("dev_up${k}", "Connect") }
+            }
+            if d.ip != "" {
+                fact(mut ui, "IP address", d.ip)
+                fact(mut ui, "Gateway", d.gateway)
+                fact(mut ui, "DNS", d.dns)
+            }
+        }
+        if shown == 0 { ui.caption("No network devices.") }
+    })
+}
+
+fn bluetooth_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    if !y.has("bt_hw") { ui.caption("Reading…"); return }
+    if y.text("bt_hw") == "" { missing(mut ui, "No Bluetooth adapter", "This computer has no Bluetooth adapter (nothing in /sys/class/bluetooth)."); return }
+    if y.has("bt_svc") && y.text("bt_svc").trim() != "active" { missing(mut ui, "Bluetooth is not running", "The bluetooth service is ${y.text("bt_svc").trim()}. Start it with: systemctl start bluetooth"); return }
+    if y.err("bt_show") != "" { missing(mut ui, "Bluetooth is not answering", y.err("bt_show")); return }
+    let (name, powered, disc) = parse_bt_show(y.text("bt_show"))
+    card(mut ui, "This computer", light, { mut ui =>
+        row(mut ui, "Bluetooth", if powered { "On · seen by others as “${name}”${if disc { " (visible)" } else { "" }}" } else { "Off" }, { mut ui => ui.switch("bt_power", "", powered) })
+    })
+    if !powered { return }
+    card(mut ui, "Devices", light, { mut ui =>
+        let bts = bt_list(y)
+        if bts.len() == 0 { ui.caption("No devices yet: press Look for devices, with the device in pairing mode.") }
+        for k in 0..bts.len() {
+            let d = bts[k].clone()
+            ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+                ui.col(cell.Layout { gap: 2.0, grow: true }) { mut ui =>
+                    ui.label(d.name)
+                    ui.caption("${d.mac}${if d.connected { " · connected" } else if d.paired { " · paired" } else { "" }}")
+                }
+                if !d.paired { ui.button("bt_p${k}", "Pair") }
+                ui.button("bt_c${k}", if d.connected { "Disconnect" } else { "Connect" })
+                if d.paired { ui.button("bt_r${k}", "Forget") }
+            }
+        }
+        ui.row(cell.Layout { gap: 8.0 }) { mut ui => ui.spacer(); ui.button("bt_scan", "Look for devices") }
+    })
+}
+
+fn audio_card(s: Settings, mut ui: cell.Ui, light: bool, kind: str, title: str) {
+    let y = s.sys
+    let devs = parse_pactl(y.text("${kind}s"))
+    let cur = audio_current(devs, y.text("def_${kind}").trim())
+    card(mut ui, title, light, { mut ui =>
+        if devs.len() == 0 { ui.caption(if kind == "sink" { "No outputs." } else { "No inputs." }); return }
+        let items = ""
+        for k in 0..devs.len() { if k > 0 { items.push("\n") }; items.push(if devs[k].desc != "" { devs[k].desc.clone() } else { devs[k].name.clone() }) }
+        ui.select("dev_${kind}", items, cur)
+        let d = devs[cur.to_u64()].clone()
+        row(mut ui, "Volume", "${d.volume}%", { mut ui => ui.col(cell.Layout { width: 240.0 }) { mut ui => ui.slider("vol_${kind}", d.volume.to_f32(), 0.0, 150.0) } })
+        row(mut ui, if kind == "sink" { "Mute output" } else { "Mute microphone" }, "", { mut ui => ui.switch("mute_${kind}", "", d.muted) })
+    })
+}
+
+fn sound_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    if s.sys.err("sinks") != "" { missing(mut ui, "No sound server", "pactl could not reach PipeWire or PulseAudio: ${s.sys.err("sinks")}"); return }
+    audio_card(s, mut ui, light, "sink", "Output")
+    audio_card(s, mut ui, light, "source", "Input")
+}
+
+fn displays_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    let screens = parse_screens(y.text("drm_status"), y.text("drm_enabled"), y.text("drm_modes"))
+    card(mut ui, "Monitors", light, { mut ui =>
+        let n = 0i64
+        for sc in screens {
+            if !sc.connected { continue }
+            n = n + 1
+            ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+                ui.icon("cell:window", 18.0)
+                ui.col(cell.Layout { gap: 2.0, grow: true }) { mut ui =>
+                    ui.label(sc.name)
+                    ui.caption("${sc.mode} · ${sc.modes} modes · ${if sc.enabled { "on" } else { "off" }}")
+                }
+            }
+        }
+        if n == 0 { ui.caption("No connected monitors found in /sys/class/drm.") }
+        fact(mut ui, "Text scale", unquote(y.text("scale")))
+        ui.caption("The resolution, refresh rate and arrangement are set by the compositor; this page only shows them.")
+    })
+    card(mut ui, "Brightness", light, { mut ui =>
+        let lv = cell.watch_records(y.text("bl"))
+        let mx = cell.watch_records(y.text("bl_max"))
+        if lv.len() == 0 { ui.caption("No built-in backlight. External monitors change brightness over DDC/CI (ddcutil); not done here.") }
+        for k in 0..lv.len() {
+            let (name, v) = lv[k].clone()
+            let m = if k < mx.len() { let (_n2, t) = mx[k].clone(); numf(t, 1.0) } else { 1.0 }
+            row(mut ui, name, pct(numf(v, 0.0) / (if m > 0.0 { m } else { 1.0 })), { mut ui => ui.col(cell.Layout { width: 200.0 }) { mut ui => ui.progress((numf(v, 0.0) / m).to_f32()) } })
+        }
+    })
+}
+
+fn appearance_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    if y.err("scheme") != "" { missing(mut ui, "No desktop settings", "gsettings is not answering: ${y.err("scheme")}"); return }
+    let scheme = unquote(y.text("scheme"))
+    card(mut ui, "Style", light, { mut ui =>
+        ui.segmented("scheme", "Dark\nLight", if scheme == "prefer-dark" { 0 } else { 1 })
+        ui.caption("Apps that follow the system switch at once (this one too).")
+    })
+    card(mut ui, "Accent colour", light, { mut ui =>
+        let acc = unquote(y.text("accent"))
+        ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+            for k in 0..9u64 {
+                let on = GN_ACCENTS[k] == acc
+                ui.tap_row("gacc${k}", cell.Layout { width: 30.0, height: 30.0, radius: 15.0, bg: GN_COLOURS[k].clone(), align: "center", justify: "center",
+                                                   cls: if on { "border-2 border-[${if light { "#1d1d1f" } else { "#f5f5f7" }}]" } else { "" } }) { mut ui =>
+                    if on { ui.icon("cell:check", 14.0); ui.style("color", if light { "#ffffff" } else { "#111113" }) }
+                }
+            }
+        }
+        ui.caption(if acc == "" { "Not set" } else { acc })
+    })
+    card(mut ui, "Text", light, { mut ui =>
+        let sc = unquote(y.text("scale"))
+        let idx = -1
+        for k in 0..5u64 { if numf(SCALES[k], 0.0) == numf(sc, -1.0) { idx = k.to_i64() } }
+        row(mut ui, "Text size", "×${sc}", { mut ui => ui.col(cell.Layout { width: 160.0 }) { mut ui => ui.select("scale", "100%\n110%\n125%\n150%\n200%", idx) } })
+        row(mut ui, "Animations", "", { mut ui => ui.switch("anim", "", y.text("anim").trim() == "true") })
+        fact(mut ui, "Interface font", unquote(y.text("font")))
+        fact(mut ui, "Monospace font", unquote(y.text("mono")))
+    })
+    let preset = unquote(y.text("preset"))
+    if preset != "" {
+        card(mut ui, "CrabOS theme", light, { mut ui =>
+            let ps = CRAB_PRESETS.split("\n")
+            let idx = -1
+            for k in 0..ps.len() { if ps[k] == preset { idx = k.to_i64() } }
+            ui.select("preset", CRAB_PRESETS, idx)
+            ui.caption("The colour theme of the CrabOS desktop (dconf /org/crabos/appearance/preset).")
+        })
+    }
+}
+
+fn time_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    let t = y.text("time")
+    if y.err("time") != "" { missing(mut ui, "timedatectl is not answering", y.err("time")) }
+    let h24 = unquote(y.text("clockfmt")) == "24h"
+    card(mut ui, "Now", light, { mut ui =>
+        if s.now > 0 {
+            let mins = minute_of_secs(s.now)
+            ui.label(if h24 { hhmm(mins) } else { "${if mins / 60 % 12 == 0 { 12 } else { mins / 60 % 12 }}:${hhmm(mins)[3..5]} ${if mins < 720 { "AM" } else { "PM" }}" })
+            ui.class("text-3xl font-bold")
+            ui.caption(long_date(day_of_secs(s.now)))
+        }
+        fact(mut ui, "Time zone", kv(t, "Timezone"))
+        fact(mut ui, "Synchronised", if kv(t, "NTPSynchronized") == "yes" { "Yes" } else { "No" })
+        fact(mut ui, "Hardware clock", if kv(t, "LocalRTC") == "yes" { "Local time" } else { "UTC" })
+    })
+    card(mut ui, "Settings", light, { mut ui =>
+        row(mut ui, "Set the time automatically", "From time servers (NTP)", { mut ui => ui.switch("ntp", "", kv(t, "NTP") == "yes") })
+        row(mut ui, "24-hour clock", if h24 { "17:30" } else { "5:30 PM" }, { mut ui => ui.switch("clock24", "", h24) })
+        ui.caption("Time zone")
+        ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+            ui.col(cell.Layout { grow: true }) { mut ui => ui.text_box("zone_new", s.zone_new, kv(t, "Timezone")) }
+            ui.button("zone_set", "Change")
+        }
+        let n = y.text("zones").trim().split("\n").len()
+        if y.has("zones") { ui.caption("${n} zones known (timedatectl list-timezones), for example Europe/Paris.") }
+    })
+}
+
+fn power_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    let (bats, mains) = parse_power(y.text("power"))
+    card(mut ui, "Battery", light, { mut ui =>
+        if bats.len() == 0 { ui.caption("No battery: this computer runs on mains power.") }
+        for b in bats {
+            row(mut ui, b.name, "${if b.capacity >= 0 { "${b.capacity}%" } else { "?" }} · ${b.status}", { mut ui => ui.col(cell.Layout { width: 200.0 }) { mut ui => ui.progress(b.capacity.to_f32() / 100.0) } })
+        }
+        if mains >= 0 { fact(mut ui, "Mains power", if mains == 1 { "Plugged in" } else { "Not plugged in" }) }
+    })
+    card(mut ui, "Power mode", light, { mut ui =>
+        if y.err("profiles") != "" { ui.caption("power-profiles-daemon is not answering: ${y.err("profiles")}"); return }
+        let profs = parse_profiles(y.text("profiles"))
+        let cur = y.text("profile").trim()
+        let items = ""
+        let idx = -1
+        for k in 0..profs.len() { if k > 0 { items.push("\n") }; items.push(profs[k].clone()); if profs[k] == cur { idx = k.to_i64() } }
+        if profs.len() > 0 { ui.segmented("profile", items, idx) }
+        ui.caption("performance: fastest · balanced: the usual · power-saver: longest on battery")
+    })
+}
+
+fn users_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let people = parse_people(s.sys.text("passwd"), s.sys.text("group"))
+    card(mut ui, "People", light, { mut ui =>
+        if people.len() == 0 { ui.caption("No user accounts found in /etc/passwd.") }
+        for p in people {
+            ui.row(cell.Layout { gap: 12.0, align: "center" }) { mut ui =>
+                ui.avatar(if p.full != "" { p.full.clone() } else { p.login.clone() }, 40.0)
+                ui.col(cell.Layout { gap: 2.0, grow: true }) { mut ui =>
+                    ui.label(if p.full != "" { p.full.clone() } else { p.login.clone() })
+                    ui.caption("${p.login} · uid ${p.uid} · ${p.shell}")
+                }
+                ui.badge(if p.admin { "Administrator" } else { "Standard" })
+            }
+        }
+        ui.caption("Adding or changing accounts needs an administrator; this page only shows them.")
+    })
+}
+
+fn about_page(s: Settings, mut ui: cell.Ui, light: bool) {
+    let y = s.sys
+    let os = y.text("os")
+    let (cpu, n) = parse_cpu(y.text("cpuinfo"))
+    let (size, used, free) = parse_df(y.text("disk"))
+    card(mut ui, "This computer", light, { mut ui =>
+        ui.row(cell.Layout { gap: 12.0, align: "center" }) { mut ui =>
+            ui.icon("cell:cpu", 40.0)
+            ui.style("color", ui.theme.accent)
+            ui.col(cell.Layout { gap: 2.0 }) { mut ui =>
+                ui.label(y.text("hostname").trim())
+                ui.class("text-lg font-bold")
+                ui.caption(kv(os, "PRETTY_NAME"))
+            }
+        }
+        fact(mut ui, "Kernel", y.text("kernel").trim())
+        fact(mut ui, "Processor", if n > 0 { "${cpu} × ${n}" } else { cpu })
+        fact(mut ui, "Memory", "${bytes_text(meminfo(y.text("meminfo"), "MemTotal"))} (${bytes_text(meminfo(y.text("meminfo"), "MemAvailable"))} free)")
+        if size > 0.0 {
+            fact(mut ui, "Disk (/)", "${bytes_text(size)}, ${bytes_text(free)} free")
+            ui.progress((used / size).to_f32())
+        }
+        fact(mut ui, "Up for", if y.text("uptime") != "" { uptime_text(y.text("uptime")) } else { "" })
+    })
+    card(mut ui, "Computer name", light, { mut ui =>
+        ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+            ui.col(cell.Layout { grow: true }) { mut ui => ui.text_box("host_new", s.host_new, y.text("hostname").trim()) }
+            ui.button("host_set", "Rename…")
+        }
+        ui.caption("a-z, 0-9 and -; the name others see on the network.")
+    })
+}

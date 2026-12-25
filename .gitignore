@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# what the IDE and Blood write into projects
+.bloodwork/
+.blood/
+package.lock
+# the built docs site (made by Bloodcell's tools/site/cell_site)
+site/out/
+*.egg-info/
+.DS_Store

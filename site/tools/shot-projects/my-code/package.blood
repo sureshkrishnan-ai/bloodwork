@@ -1,0 +1,10 @@
+Package {
+    name: "my_code"
+    version: "0.1.0"
+    entry: "my_code.main"
+    caps: [.Fs]
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "bloodcell", source: .Path { path: "../../../bloodcell" }, allow_ffi: true }
+    ]
+}

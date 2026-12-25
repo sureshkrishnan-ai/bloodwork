@@ -1,0 +1,187 @@
+namespace tui_sysmon
+
+// A system monitor on Linux's /proc: CPU, memory, load, network, processes and some services, every second.
+// The handlers read files (`needs { std.sys.Fs }`): the generated run loop provides them.
+
+/// Your own data for MainForm: the form keeps it in `frmMain.data`.
+pub struct MainFormData {
+    busy: u64 = 0
+    total: u64 = 0
+    rx: u64 = 0
+    tx: u64 = 0
+    rx_hist: Vec<f64> = []
+    tx_hist: Vec<f64> = []
+    ticks: u64 = 0
+    paused: bool = false
+    light: bool = false
+    procs: u64 = 0
+}
+
+priv fn read(path: str) -> str needs { std.sys.Fs } {
+    try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }
+}
+priv fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in s.replace("\t", " ").split(" ") { if !w.is_empty() { out.push(w.trim()) } }
+    out
+}
+priv fn num(s: str) -> u64 { std.num.parse_u64(s.trim()) ?? 0 }
+/// "MemTotal:  16314952 kB" -> 16314952
+priv fn meminfo(text: str, key: str) -> u64 {
+    for ln in text.split("\n") {
+        if ln.starts_with(key) {
+            let w = words(ln)
+            if w.len() > 1 { return num(w[1]) }
+        }
+    }
+    0
+}
+priv fn pct(part: u64, whole: u64) -> i64 { if whole == 0 { 0 } else { (part*100/whole).to_i64() } }
+priv fn series(name: str, v: Vec<f64>) -> str {
+    let s = "$name:"
+    for x in v { s.push(" ${celltui.fmt_fixed(x, 1)}") }
+    s
+}
+priv fn keep(mut v: Vec<f64>, x: f64, n: u64) {
+    v.push(x)
+    if v.len() > n {
+        let rest: Vec<f64> = []
+        for k in v.len()-n..v.len() { rest.push(v[k]) }
+        v = move rest
+    }
+}
+
+/// MainForm.on_create
+fn form_create(mut frmMain: MainForm) needs { std.sys.Fs, std.sys.Clock } {
+    frmMain.ui.log("logSys", "INFO monitor started")
+    tmr_timer(mut frmMain)
+}
+
+/// tmr.on_timer: read /proc and update everything
+fn tmr_timer(mut frmMain: MainForm) needs { std.sys.Fs, std.sys.Clock } {
+    let s = celltui.local_now()/1000000000
+    frmMain.ui.set_text("bigClock", "${celltui.two(s/3600%24)}:${celltui.two(s/60%60)}")
+    if frmMain.data.paused { return }
+    frmMain.data.ticks += 1
+    // CPU: busy and total jiffies since the last tick
+    let stat = read("/proc/stat")
+    let first = stat.split("\n")[0]
+    let f = words(first)
+    if f.len() > 8 {
+        let total: u64 = 0
+        for k in 1..f.len() { total += num(f[k]) }
+        let idle = num(f[4])+num(f[5])
+        let busy = total-idle
+        if frmMain.data.total > 0 && total > frmMain.data.total {
+            let p = pct(busy-frmMain.data.busy, total-frmMain.data.total)
+            frmMain.ui.set_value("gCpu", p)
+            frmMain.ui.push_value("spkCpu", p.to_f64(), 60)
+            if p > 90 { frmMain.ui.log("logSys", "WARN CPU at $p%") }
+        }
+        frmMain.data.busy = busy
+        frmMain.data.total = total
+    }
+    // memory
+    let mem = read("/proc/meminfo")
+    let mt = meminfo(mem, "MemTotal:")
+    let ma = meminfo(mem, "MemAvailable:")
+    let st = meminfo(mem, "SwapTotal:")
+    let sf = meminfo(mem, "SwapFree:")
+    let ca = meminfo(mem, "Cached:")
+    frmMain.ui.set_value("gMem", pct(mt-ma, mt))
+    let used_gb = celltui.fmt_fixed((mt-ma).to_f64()/1048576.0, 1)
+    let total_gb = celltui.fmt_fixed(mt.to_f64()/1048576.0, 1)
+    frmMain.ui.set_text("gMem", "$used_gb / $total_gb GB")
+    frmMain.ui.set_value("lgSwap", pct(st-sf, st))
+    frmMain.ui.set_value("lgCache", pct(ca, mt))
+    // load average
+    let la = words(read("/proc/loadavg"))
+    if la.len() >= 3 {
+        let items: Vec<str> = []
+        items.push("1m:${((std.num.parse_f64(la[0]) ?? 0.0)*100.0).round().to_u64()}")
+        items.push("5m:${((std.num.parse_f64(la[1]) ?? 0.0)*100.0).round().to_u64()}")
+        items.push("15m:${((std.num.parse_f64(la[2]) ?? 0.0)*100.0).round().to_u64()}")
+        frmMain.ui.set_items("barsLoad", items)
+    }
+    // network: bytes of every interface but lo
+    let rx: u64 = 0
+    let tx: u64 = 0
+    for ln in read("/proc/net/dev").split("\n") {
+        let at = ln.find(":") ?? 0
+        if at == 0 || ln.trim().starts_with("lo:") { continue }
+        let w = words(ln[at+1..ln.len()].clone())
+        if w.len() > 8 { rx += num(w[0]); tx += num(w[8]) }
+    }
+    if frmMain.data.rx > 0 && rx >= frmMain.data.rx && tx >= frmMain.data.tx {
+        keep(mut frmMain.data.rx_hist, (rx-frmMain.data.rx).to_f64()/1024.0, 40)
+        keep(mut frmMain.data.tx_hist, (tx-frmMain.data.tx).to_f64()/1024.0, 40)
+        let lines: Vec<str> = [series("rx", frmMain.data.rx_hist), series("tx", frmMain.data.tx_hist)]
+        frmMain.ui.set_items("chartNet", lines)
+    }
+    frmMain.data.rx = rx
+    frmMain.data.tx = tx
+    // uptime and host
+    let upw = words(read("/proc/uptime"))
+    let up = if upw.is_empty() { 0 } else { num(upw[0].split(".")[0]) }
+    let host = read("/proc/sys/kernel/hostname").trim()
+    let kernel = words(read("/proc/version"))
+    let kv = if kernel.len() > 2 { kernel[2].clone() } else { "" }
+    frmMain.ui.set_text("lblHost", "$host · Linux $kv")
+    let n = frmMain.data.procs
+    frmMain.ui.set_text("lblUp", "up ${up/86400} days ${up/3600%24} h ${up/60%60} min · $n processes")
+    if frmMain.data.ticks%3 == 1 { processes(mut frmMain) }
+}
+
+/// The process table (every third second) and the service dots.
+fn processes(mut frmMain: MainForm) needs { std.sys.Fs } {
+    let entries: Vec<std.sys.DirEntry> = try { std.sys.Fs.list("/proc")? } catch { std.sys.IoError { .. } => [] }
+    let rows: Vec<str> = []
+    let names: Vec<str> = []
+    for e in entries {
+        if e.name.is_empty() || e.name.byte(0) < 48 || e.name.byte(0) > 57 { continue }
+        let st = read("/proc/${e.name}/stat")
+        let open = st.find("(") ?? 0
+        let close: u64 = 0
+        for k in 0..st.len() { if st.byte(k) == 41 { close = k } }
+        if close <= open { continue }
+        let name = st[open+1..close].clone()
+        let rest = words(st[close+1..st.len()].clone())
+        if rest.len() < 22 { continue }
+        let state = rest[0].clone()
+        let threads = rest[17].clone()
+        let rss_mb = celltui.fmt_fixed((num(rest[21])*4).to_f64()/1024.0, 1)
+        rows.push("${e.name}|$name|$state|$rss_mb|$threads")
+        names.push(name)
+    }
+    frmMain.data.procs = rows.len()
+    frmMain.ui.set_items("dgProc", rows)
+    frmMain.ui.sort("dgProc")
+    let svc: Vec<(str, str)> = [("dotSsh", "sshd"), ("dotCron", "cron"), ("dotDocker", "dockerd"), ("dotDbus", "dbus-daemon"), ("dotNet", "NetworkManager")]
+    for pair in svc {
+        let (dot, exe) = pair.clone()
+        let up = names.contains(exe)
+        frmMain.ui.set_style(dot, if up { "Ok" } else { "Off" })
+    }
+}
+
+/// dgProc.on_select
+fn dgProc_select(mut frmMain: MainForm) {
+    let it = frmMain.ui.item("dgProc").replace("|", "  ")
+    frmMain.ui.set_text("status", "Live from /proc|every second|$it")
+}
+
+/// sc.on_item: p pause, t theme, q quit
+fn sc_item(mut frmMain: MainForm, arg: str) {
+    match arg {
+        "pause" => {
+            frmMain.data.paused = !frmMain.data.paused
+            frmMain.ui.set_text("status", if frmMain.data.paused { "Paused (p resumes)|" } else { "Live from /proc|every second" })
+        }
+        "theme" => {
+            frmMain.data.light = !frmMain.data.light
+            frmMain.ui.set_theme(if frmMain.data.light { "light" } else { "dark" })
+        }
+        "quit" => frmMain.close()
+        _ => {}
+    }
+}

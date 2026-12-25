@@ -1,0 +1,180 @@
+namespace tui_gallery
+
+/// Your own data for MainForm: the form keeps it in `frmMain.data`.
+pub struct MainFormData {
+    ticks: u64 = 0
+    light: bool = false
+}
+
+/// MainForm.on_create
+fn form_create(mut frmMain: MainForm) {
+    frmMain.ui.log("logEvents", "INFO form created")
+}
+
+/// menu.on_item
+fn menu_item(mut frmMain: MainForm, arg: str) {
+    match arg {
+        "Toast" => frmMain.ui.toast("Hello from the menu")
+        "Confirm…" => frmMain.ui.show("dlgConfirm")
+        "Quit" => frmMain.close()
+        "Light theme" => set_light(mut frmMain, true)
+        "Dark theme" => set_light(mut frmMain, false)
+        "Next page" => next_page(mut frmMain)
+        "Commands" => frmMain.ui.show("cmd")
+        "About" => frmMain.ui.toast("Bloodcell TUI gallery · terminal widgets from batatui (MIT)")
+        _ => {}
+    }
+}
+
+fn set_light(mut frmMain: MainForm, on: bool) {
+    frmMain.data.light = on
+    frmMain.ui.set_theme(if on { "light" } else { "dark" })
+    frmMain.ui.set_text("btnTheme", if on { "Dark theme" } else { "Light theme" })
+}
+
+fn next_page(mut frmMain: MainForm) {
+    let i = frmMain.ui.index("tabs")
+    frmMain.ui.set_index("tabs", (i+1)%7)
+}
+
+/// tmr.on_timer: a clock and some moving numbers
+fn tmr_timer(mut frmMain: MainForm) needs { std.sys.Clock } {
+    frmMain.data.ticks += 1
+    let t = frmMain.data.ticks
+    let s = celltui.local_now()/1000000000
+    frmMain.ui.set_text("bigClock", "${celltui.two(s/3600%24)}:${celltui.two(s/60%60)}")
+    let cpu = ((t*37)%61+20).to_i64()
+    frmMain.ui.set_value("gCpu", cpu)
+    frmMain.ui.set_value("lgMem", ((t*13)%40+40).to_i64())
+    frmMain.ui.push_value("spkNet", ((t*7)%11+(t*3)%5).to_f64(), 60)
+    frmMain.ui.push_value("chart", cpu.to_f64(), 30)
+    if t%5 == 0 { frmMain.ui.log("logEvents", "INFO tick $t") }
+    if t%17 == 0 { frmMain.ui.log("logEvents", "WARN disk 81% full") }
+}
+
+/// edtName.on_change (and the other inputs): what was chosen
+fn edtName_change(mut frmMain: MainForm) {
+    let name = frmMain.ui.text("edtName")
+    let size = frmMain.ui.item("cbSize")
+    let ship = frmMain.ui.item("rgShip")
+    let qty = frmMain.ui.text("numQty")
+    let when = frmMain.ui.text("dteWhen")
+    let phone = frmMain.ui.text("mskPhone")
+    let vol = frmMain.ui.value("sldVol")
+    let news = if frmMain.ui.checked("chkNews") { "newsletter" } else { "no newsletter" }
+    let wifi = if frmMain.ui.checked("swWifi") { "Wi-Fi on" } else { "Wi-Fi off" }
+    let who = if name.is_empty() { "(no name)" } else { name }
+    frmMain.ui.set_text("lblEcho", "$who · $qty × $size · $ship on $when · phone $phone · volume $vol · $news · $wifi")
+}
+
+/// btnSave.on_click
+fn btnSave_click(mut frmMain: MainForm) {
+    let name = frmMain.ui.text("edtName")
+    frmMain.ui.toast("Saved")
+    frmMain.ui.log("logEvents", "INFO saved $name")
+    frmMain.ui.set_text("status", "Saved|7 pages, 53 controls|batatui (MIT)")
+}
+
+/// btnClear.on_click
+fn btnClear_click(mut frmMain: MainForm) {
+    frmMain.ui.set_text("edtName", "")
+    frmMain.ui.set_text("edtPass", "")
+    frmMain.ui.set_text("mskPhone", "")
+    frmMain.ui.set_checked("chkNews", false)
+    edtName_change(mut frmMain)
+}
+
+/// btnTheme.on_click
+fn btnTheme_click(mut frmMain: MainForm) {
+    let on = !frmMain.data.light
+    set_light(mut frmMain, on)
+}
+
+/// lbFruit / tblPeople / tvFiles / msgs / dgStocks .on_select
+fn any_select(mut frmMain: MainForm) {
+    let who = frmMain.ui.focused()
+    let it = frmMain.ui.item(who)
+    frmMain.ui.set_text("status", "$who: $it")
+}
+
+/// .on_open: Enter on a row
+fn any_open(mut frmMain: MainForm, arg: str) {
+    frmMain.ui.toast("Open $arg")
+}
+
+/// dgStocks.on_sort
+fn dgStocks_sort(mut frmMain: MainForm, arg: str) {
+    frmMain.ui.set_text("status", "Sorted by column $arg|7 pages, 53 controls|batatui (MIT)")
+}
+
+/// cal.on_change
+fn cal_change(mut frmMain: MainForm) {
+    let d = frmMain.ui.text("cal")
+    frmMain.ui.set_text("status", "Date: $d")
+}
+
+/// alarm.on_change
+fn alarm_change(mut frmMain: MainForm) {
+    frmMain.ui.log("logEvents", "INFO alarm acknowledged")
+    frmMain.ui.toast("Alarm acknowledged")
+}
+
+/// tabs.on_change
+fn tabs_change(mut frmMain: MainForm) {
+    let i = frmMain.ui.index("tabs")+1
+    frmMain.ui.set_text("status", "Page $i of 7|7 pages, 53 controls|batatui (MIT)")
+}
+
+/// btnConfirm.on_click
+fn btnConfirm_click(mut frmMain: MainForm) {
+    frmMain.ui.show("dlgConfirm")
+}
+
+/// dlgConfirm.on_close
+fn dlgConfirm_close(mut frmMain: MainForm, arg: str) {
+    frmMain.ui.set_text("lblResult", "Result: the confirm dialog said $arg")
+}
+
+/// btnInput.on_click
+fn btnInput_click(mut frmMain: MainForm) {
+    frmMain.ui.show("dlgInput")
+}
+
+/// dlgInput.on_close
+fn dlgInput_close(mut frmMain: MainForm, arg: str) {
+    let v = frmMain.ui.text("dlgInput")
+    frmMain.ui.set_text("lblResult", if arg == "ok" { "Result: renamed to $v" } else { "Result: rename cancelled" })
+}
+
+/// btnCmd.on_click
+fn btnCmd_click(mut frmMain: MainForm) {
+    frmMain.ui.show("cmd")
+}
+
+/// cmd.on_item
+fn cmd_item(mut frmMain: MainForm, arg: str) {
+    match arg {
+        "toast" => frmMain.ui.toast("A toast from the command palette")
+        "theme" => btnTheme_click(mut frmMain)
+        "next" => next_page(mut frmMain)
+        "confirm" => frmMain.ui.show("dlgConfirm")
+        "quit" => frmMain.close()
+        _ => {}
+    }
+    frmMain.ui.set_text("lblResult", "Result: command $arg")
+}
+
+/// btnToast.on_click
+fn btnToast_click(mut frmMain: MainForm) {
+    frmMain.ui.toast("Hello! (a toast)")
+}
+
+/// pm.on_item
+fn pm_item(mut frmMain: MainForm, arg: str) {
+    frmMain.ui.set_text("lblResult", "Result: popup menu → $arg")
+}
+
+/// sc.on_item
+fn sc_item(mut frmMain: MainForm, arg: str) {
+    frmMain.ui.toast("Shortcut: $arg")
+}

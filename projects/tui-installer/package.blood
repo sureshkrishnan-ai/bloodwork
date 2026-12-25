@@ -1,0 +1,11 @@
+/// A terminal app made with Bloodwork (Bloodcell TUI; terminal widgets from batatui, MIT).
+Package {
+    name: "tui_installer"
+    version: "0.1.0"
+    entry: "tui_installer.main"
+    deps: [
+        Dep { name: "bloodcell_tui", source: .Path { path: "../../../bloodcell/tui" }, allow_ffi: true }
+        Dep { name: "batatui", source: .Path { path: "../../../bloodcell/third_party/batatui" }, allow_ffi: true }
+    ]
+    ffi: Ffi {}
+}

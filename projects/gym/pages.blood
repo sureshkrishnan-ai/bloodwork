@@ -1,0 +1,448 @@
+namespace gym
+
+// The pages over the tabs: the workout in progress (sets with big buttons, the rest timer), its summary, the
+// routine editor, an exercise (how-to, history, 1RM), a past workout, measurements and your own exercise.
+
+// ---------------------------------------------------------------------------------------------- the workout
+
+pub fn session_page(s: Gym, mut ui: cell.Ui, wide: bool) {
+    let lk = look_of(ui.theme.dark)
+    let a = s.db.active()
+    if a < 0 {
+        header(mut ui, "Workout", true)
+        ui.empty_state("fin", "cell:check", "No workout in progress", "Start one from Today or Workouts.", "Back to Today")
+        return
+    }
+    let w = s.db.workouts[a.to_u64()].clone()
+    let unit = s.db.prefs.unit
+    let pos = positions(w)
+    let done: i64 = 0
+    for st in w.sets { if st.done { done = done + 1 } }
+    // the top bar: name, time, Finish
+    ui.row(cell.Layout { gap: 10.0, align: "center", pad: 12.0, bg: lk.side.clone() }) { mut ui =>
+        ui.col(cell.Layout { grow: true, gap: 1.0 }) { mut ui =>
+            ui.text(w.name, 18.0, "", true)
+            ui.caption("${clock_text(s.now - w.began)} · ${done} of ${w.sets.len()} sets")
+        }
+        ui.tap_col("discard", cell.Layout { pad: 10.0, radius: 10.0 }) { mut ui => ui.icon("cell:trash", 20.0); ui.style("color", lk.muted.clone()) }
+        ui.tap_col("fin", cell.Layout { pad: 12.0, radius: 10.0, bg: lk.accent.clone() }) { mut ui => ui.text("Finish", 15.0, lk.on_accent.clone(), true) }
+    }
+    // the rest timer, big, while resting
+    let left = if w.rest_end > 0 { w.rest_end - s.now } else { 0 }
+    if w.rest_end > 0 && left > 0 {
+        ui.col(cell.Layout { gap: 8.0, pad: 14.0, bg: lk.tint.clone(), align: "center" }) { mut ui =>
+            ui.text("REST", 11.0, lk.accent.clone(), true)
+            ui.text(clock_text(left), 44.0, lk.accent.clone(), true)
+            ui.progress((if w.rest_len > 0 { 1.0 - left.to_f64() / w.rest_len.to_f64() } else { 0.0 }).to_f32())
+            ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+                round_button(mut ui, "rest-15", "−")
+                ui.tap_col("rest_skip", cell.Layout { height: 48.0, pad: 12.0, radius: 24.0, justify: "center", bg: ui.theme.field.clone() }) { mut ui => ui.text("Skip rest", 15.0, lk.accent.clone(), true) }
+                round_button(mut ui, "rest+15", "+")
+            }
+            ui.caption("−15 s · +15 s")
+        }
+    }
+    if pos.len() == 0 {
+        ui.col(cell.Layout { grow: true, justify: "center", pad: 20.0 }) { mut ui =>
+            ui.empty_state("first_ex", "cell:plus", "An empty workout", "Add the exercises as you go.", "Add an exercise")
+        }
+        return
+    }
+    let cur = if w.cur >= 0 && w.cur < pos.len().to_i64() { w.cur } else { 0 }
+    let ex = exercise(s.db, pos[cur.to_u64()])
+    ui.scroll(cell.Layout { gap: 12.0, pad: 14.0 }) { mut ui =>
+        // the exercises as chips: done ones ticked
+        ui.row(cell.Layout { gap: 6.0, cls: "flex-wrap" }) { mut ui =>
+            for p in 0..pos.len() {
+                let all = true
+                for k in sets_at(w, p.to_i64()) { if !w.sets[k].done { all = false } }
+                let name = ex_name(s.db, pos[p])
+                let short = if name.len() > 18 { "${name[0..16].trim()}…" } else { name }
+                ui.chip("x${p}", if all { "✓ ${short}" } else { short }, p.to_i64() == cur)
+            }
+        }
+        // the exercise
+        panel(mut ui) { mut ui =>
+            ui.row(cell.Layout { gap: 12.0, align: "center" }) { mut ui =>
+                let src = photo(ex)
+                if src != "" { ui.picture(src, 96.0, 72.0, "cover") }
+                ui.col(cell.Layout { grow: true, gap: 2.0 }) { mut ui =>
+                    ui.text(ex.name, 19.0, "", true)
+                    ui.caption("${ex.part} · ${ex.equip}")
+                    ui.link("ex_info", "How to do it")
+                }
+            }
+            if cur.to_u64() < w.why.len() && w.why[cur.to_u64()] != "" {
+                ui.text(w.why[cur.to_u64()], 13.0, lk.accent.clone(), false)
+            }
+            let lt = last_time(s.db, ex.id, w.id)
+            if lt != "" { ui.caption(lt) }
+            let best = 0.0
+            for h in history_of(s.db, ex.id, w.id) { let b = best_e1rm(h); if b > best { best = b } }
+            if best > 0.0 { ui.caption("Best estimated 1RM: ${wt(round_to(best, 0.5), unit)}") }
+        }
+        // the sets
+        let at = sets_at(w, cur)
+        for n in 0..at.len() {
+            let i = at[n]
+            set_row(s, mut ui, w.sets[i], i, n.to_i64() + 1, unit)
+        }
+        ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+            ui.col(cell.Layout { grow: true }) { mut ui => big_button(mut ui, "set_add", "+ Set", false) }
+            ui.col(cell.Layout { grow: true }) { mut ui => big_button(mut ui, "set_del", "− Set", false) }
+        }
+        ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+            ui.col(cell.Layout { grow: true }) { mut ui => big_button(mut ui, "prev", "‹ Previous", false) }
+            ui.col(cell.Layout { grow: true }) { mut ui => big_button(mut ui, "next", "Next ›", cur + 1 < pos.len().to_i64() && all_done(w, cur)) }
+        }
+        ui.row(cell.Layout { gap: 8.0, cls: "flex-wrap" }) { mut ui =>
+            ui.button("add_ex", "+ Add exercise")
+            ui.button("rm_ex", "Remove this exercise")
+        }
+    }
+}
+
+fn all_done(w: Workout, pos: i64) -> bool {
+    for k in sets_at(w, pos) { if !w.sets[k].done { return false } }
+    true
+}
+
+/// One set: its number, the weight and reps (or time) with − / +, and a big tick.
+fn set_row(s: Gym, mut ui: cell.Ui, st: SetRow, i: u64, n: i64, unit: str) {
+    let lk = look_of(ui.theme.dark)
+    let bg = if st.done { lk.tint.clone() } else { lk.card.clone() }
+    ui.col(cell.Layout { gap: 8.0, pad: 12.0, radius: 14.0, bg }) { mut ui =>
+        ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+            ui.col(cell.Layout { grow: true, gap: 2.0 }) { mut ui =>
+                ui.text("Set ${n}${if st.amrap { " · as many as you can" } else { "" }}", 14.0, lk.muted.clone(), true)
+                if st.kind == "reps" && st.kg > 0.0 { ui.caption(plates_text(st.kg, s.db)) }
+            }
+            // done: a big pill a thumb finds
+            ui.tap_row("ok${i}", cell.Layout { height: 46.0, gap: 6.0, pad: 12.0, radius: 23.0, align: "center",
+                                               bg: if st.done { lk.good.clone() } else { lk.accent.clone() } }) { mut ui =>
+                ui.icon("cell:check", 22.0)
+                ui.style("color", if st.done { "#ffffff" } else { lk.on_accent.clone() })
+                ui.text(if st.done { "Logged" } else { "Done" }, 15.0, if st.done { "#ffffff" } else { lk.on_accent.clone() }, true)
+            }
+        }
+        ui.row(cell.Layout { gap: 6.0, align: "center" }) { mut ui =>
+            if st.kind != "cardio" {
+                // weight
+                ui.col(cell.Layout { grow: true, align: "center", gap: 4.0 }) { mut ui =>
+                    ui.row(cell.Layout { gap: 4.0, align: "center" }) { mut ui =>
+                        round_button(mut ui, "wm${i}", "−")
+                        ui.col(cell.Layout { width: 54.0, align: "center" }) { mut ui =>
+                            ui.text(if st.kg > 0.0 { nfmt(round_to(to_unit(st.kg, unit), 0.05)) } else { "0" }, 24.0, "", true)
+                            ui.caption(unit)
+                        }
+                        round_button(mut ui, "wp${i}", "+")
+                    }
+                }
+            }
+            // reps, seconds or minutes
+            ui.col(cell.Layout { grow: true, align: "center", gap: 4.0 }) { mut ui =>
+                ui.row(cell.Layout { gap: 4.0, align: "center" }) { mut ui =>
+                    round_button(mut ui, "rm${i}", "−")
+                    ui.col(cell.Layout { width: 38.0, align: "center" }) { mut ui =>
+                        if st.kind == "reps" { ui.text("${st.reps}", 24.0, "", true); ui.caption("reps") }
+                        else if st.kind == "timed" { ui.text("${st.secs}", 24.0, "", true); ui.caption("sec") }
+                        else { ui.text("${st.secs / 60}", 24.0, "", true); ui.caption("min") }
+                    }
+                    round_button(mut ui, "rp${i}", "+")
+                }
+            }
+            if st.kind == "cardio" {
+                ui.col(cell.Layout { grow: true, align: "center", gap: 4.0 }) { mut ui =>
+                    ui.row(cell.Layout { gap: 6.0, align: "center" }) { mut ui =>
+                        round_button(mut ui, "km-${i}", "−")
+                        ui.col(cell.Layout { width: 56.0, align: "center" }) { mut ui => ui.text(nfmt(st.km), 24.0, "", true); ui.caption("km") }
+                        round_button(mut ui, "km+${i}", "+")
+                    }
+                }
+            }
+        }
+        if !st.done && (st.tkg > 0.0 || st.treps > 0 || st.tsecs > 0) && st.kind == "reps" {
+            ui.caption("Plan: ${if st.tkg > 0.0 { "${wt(st.tkg, unit)} × " } else { "" }}${st.treps}${if st.amrap { "+" } else { "" }} reps")
+        }
+    }
+}
+
+pub fn summary_page(s: Gym, mut ui: cell.Ui) {
+    let lk = look_of(ui.theme.dark)
+    let unit = s.db.prefs.unit
+    let m = s.sum.clone()
+    ui.scroll(cell.Layout { gap: 14.0, pad: 20.0 }) { mut ui =>
+        ui.row(cell.Layout { pad: 8.0 }) { mut ui => ui.spacer() }
+        ui.icon("cell:check", 48.0)
+        ui.style("color", lk.good.clone())
+        ui.text("Workout done", 28.0, "", true)
+        ui.caption(m.name)
+        ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+            tile(mut ui, "Time", duration_text(m.secs), "")
+            tile(mut ui, "Sets", "${m.sets}", "")
+        }
+        ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+            tile(mut ui, "Volume", volume_text(m.volume, unit), "")
+            tile(mut ui, "Records", "${m.prs.len()}", "")
+        }
+        if m.prs.len() > 0 {
+            section(mut ui, "New records")
+            panel(mut ui) { mut ui =>
+                for r in m.prs {
+                    ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+                        ui.icon("cell:star", 20.0)
+                        ui.style("color", lk.warn.clone())
+                        ui.col(cell.Layout { grow: true, gap: 1.0 }) { mut ui =>
+                            ui.label(ex_name(s.db, r.ex))
+                            ui.caption(if r.what == "e1RM" { "Best estimated 1RM: ${wt(r.value, unit)}" } else if r.what == "Weight" { "Heaviest" } else if r.what == "Reps" { "Most reps" } else { "Longest hold" })
+                        }
+                        ui.text(r.set_text, 15.0, lk.accent.clone(), true)
+                    }
+                }
+            }
+        }
+        big_button(mut ui, "sum_done", "Done", true)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- routine editor
+
+pub fn routine_page(s: Gym, mut ui: cell.Ui) {
+    let lk = look_of(ui.theme.dark)
+    let ri = s.db.routine_at(s.rid)
+    header(mut ui, "Routine", true)
+    if ri < 0 { ui.caption("This routine is gone."); return }
+    let r = s.db.routines[ri.to_u64()].clone()
+    let rule_i = if r.rule == "greyskull" { 1 } else if r.rule == "double" { 2 } else if r.rule == "manual" { 3 } else { 0 }
+    ui.scroll(cell.Layout { gap: 12.0, pad: 16.0 }) { mut ui =>
+        ui.text_box("r_name", r.name, "Name")
+        section(mut ui, "Progression")
+        ui.segmented("r_rule", "Linear\nGreyskull\nDouble\nManual", rule_i)
+        ui.caption(rule_help(r.rule))
+        section(mut ui, "Exercises · about ${minutes_of(r)} min")
+        for k in 0..r.items.len() {
+            let it = r.items[k].clone()
+            let ex = exercise(s.db, it.ex)
+            panel(mut ui) { mut ui =>
+                ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+                    ui.tap_col("ix${k}", cell.Layout { grow: true, gap: 2.0 }) { mut ui =>
+                        ui.text(ex.name, 16.0, "", true)
+                        ui.caption("${plan_text(it)} · rest ${clock_text(it.rest)}${if it.rule != "" { " · ${rule_name(it.rule)}" } else { "" }}")
+                    }
+                    if k > 0 { ui.tap_col("iu${k}", cell.Layout { pad: 8.0, radius: 8.0 }) { mut ui => ui.icon("cell:arrow-up", 18.0); ui.style("color", lk.muted.clone()) } }
+                    ui.tap_col("idel${k}", cell.Layout { pad: 8.0, radius: 8.0 }) { mut ui => ui.icon("cell:trash", 18.0); ui.style("color", lk.muted.clone()) }
+                }
+                ui.row(cell.Layout { gap: 14.0, cls: "flex-wrap" }) { mut ui =>
+                    stepper(mut ui, "is${k}", "${it.sets}", "sets")
+                    if it.kind == "reps" {
+                        stepper(mut ui, "rn${k}", "${it.reps_min}", "reps from")
+                        stepper(mut ui, "rx${k}", "${it.reps_max}", "reps to")
+                    } else if it.kind == "timed" {
+                        stepper(mut ui, "rn${k}", "${it.secs}", "seconds")
+                    } else {
+                        stepper(mut ui, "rn${k}", "${it.secs / 60}", "minutes")
+                    }
+                    stepper(mut ui, "rt${k}", clock_text(it.rest), "rest")
+                }
+            }
+        }
+        if r.items.len() == 0 { ui.caption("No exercises yet.") }
+        big_button(mut ui, "r_add", "+ Add an exercise", false)
+        big_button(mut ui, "r_start", "Start this routine", true)
+        ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+            ui.button("r_done", "Done")
+            ui.spacer()
+            ui.button("r_del", "Delete routine")
+            ui.style("color", lk.bad.clone())
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- an exercise
+
+pub fn exercise_page(s: Gym, mut ui: cell.Ui, wide: bool) {
+    let lk = look_of(ui.theme.dark)
+    let unit = s.db.prefs.unit
+    let ex = exercise(s.db, s.ex)
+    header(mut ui, ex.name, true)
+    let cw = if wide { (if ui.w - 230.0 > 860.0 { 820.0 } else { ui.w - 270.0 }) - 64.0 } else { ui.w - 60.0 }
+    ui.scroll(cell.Layout { gap: 12.0, pad: 16.0 }) { mut ui =>
+        let src = photo(ex)
+        if src != "" { ui.picture(src, if cw > 480.0 { 480.0 } else { cw }, (if cw > 480.0 { 480.0 } else { cw }) * 0.75, "cover") }
+        ui.row(cell.Layout { gap: 6.0, cls: "flex-wrap" }) { mut ui =>
+            ui.status_badge(ex.part, "info", "soft")
+            ui.status_badge(ex.equip, "neutral", "outline")
+            if ex.level != "" { ui.status_badge(ex.level, "neutral", "outline") }
+            if ex.kind != "reps" { ui.status_badge(ex.kind, "neutral", "outline") }
+        }
+        if ex.primary.len() > 0 {
+            let m = ""
+            for x in ex.primary { if m != "" { m.push(", ") }; m.push(x) }
+            let sec = ""
+            for x in ex.secondary { if sec != "" { sec.push(", ") }; sec.push(x) }
+            ui.caption("Works: ${m}${if sec != "" { " · also ${sec}" } else { "" }}")
+        }
+        ui.tabs("ex_tabs", "How to\nHistory\n1RM", s.ex_tab)
+        if s.ex_tab == 0 {
+            let steps = howto(ex.id)
+            if steps.len() == 0 { ui.caption("Your own exercise: no how-to.") }
+            for k in 0..steps.len() {
+                ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+                    ui.col(cell.Layout { width: 26.0, height: 26.0, radius: 13.0, bg: lk.tint.clone(), align: "center", justify: "center" }) { mut ui =>
+                        ui.text("${k + 1}", 12.0, lk.accent.clone(), true)
+                    }
+                    ui.col(cell.Layout { width: cw - 40.0 }) { mut ui => ui.label(steps[k]) }
+                }
+            }
+        } else if s.ex_tab == 1 {
+            let h = history_of(s.db, ex.id, 0)
+            if h.len() == 0 { ui.caption("You have not done this one yet.") }
+            let order = done_order(s.db)
+            let shown: u64 = 0
+            for wi in order {
+                let w = s.db.workouts[wi].clone()
+                let sets = ""
+                for st in w.sets {
+                    if st.ex != ex.id || !st.done { continue }
+                    if sets != "" { sets.push(" · ") }
+                    sets.push(set_text_of(st, unit))
+                }
+                if sets == "" { continue }
+                shown = shown + 1
+                if shown > 20 { break }
+                panel(mut ui) { mut ui =>
+                    ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+                        ui.text(short_date(w.day), 14.0, "", true)
+                        ui.caption(w.name)
+                    }
+                    ui.label(sets)
+                }
+            }
+        } else {
+            let series = e1rm_series(s.db, ex.id)
+            if series.len() == 0 {
+                ui.caption("An estimated 1RM needs a set with a load and 1 to 12 reps.")
+            } else {
+                let best = 0.0
+                for v in series { if v > best { best = v } }
+                ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+                    tile(mut ui, "Best e1RM", wt(round_to(best, 0.5), unit), "")
+                    tile(mut ui, "Last", wt(round_to(series[series.len() - 1], 0.5), unit), "")
+                }
+                if series.len() >= 2 {
+                    let vals = Vec.new<f64>()
+                    for v in series { vals.push(to_unit(v, unit)) }
+                    let (lo0, hi0) = range_of(vals)
+                    let lo = std.f64.floor(lo0 * 0.95)
+                    let hi = std.f64.floor(hi0 * 1.05 + 1.0)
+                    let p = cell.Paint.new(cw, 160.0)
+                    plot_grid(mut p, lo, hi, 4.0, 8.0, cw - 44.0, 150.0, 4, lk.grid.clone(), lk.muted.clone(), 0)
+                    plot_series(mut p, vals, lo, hi, 4.0, 8.0, cw - 44.0, 150.0, lk.accent.clone(), lk.tint.clone(), 2.5)
+                    ui.canvas("", cw, 160.0, p)
+                }
+                section(mut ui, "What you can lift for")
+                panel(mut ui) { mut ui =>
+                    for r in [1i64, 2, 3, 5, 8, 10, 12] {
+                        ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+                            ui.col(cell.Layout { width: 80.0 }) { mut ui => ui.label("${r} ${if r == 1 { "rep" } else { "reps" }}") }
+                            ui.col(cell.Layout { grow: true }) { mut ui => ui.text(wt(round_load(load_for(best, r), unit), unit), 14.0, "", true) }
+                            ui.caption("${std.f64.round(100.0 * load_for(best, r) / best).to_i64()} %")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn set_text_of(st: SetRow, unit: str) -> str {
+    if st.kind == "cardio" { return "${clock_text(st.secs)}${if st.km > 0.0 { " · ${nfmt(st.km)} km" } else { "" }}" }
+    if st.kind == "timed" { return if st.kg > 0.0 { "${wt(st.kg, unit)} · ${st.secs} s" } else { "${st.secs} s" } }
+    if st.kg > 0.0 { "${nfmt(round_to(to_unit(st.kg, unit), 0.05))} × ${st.reps}" } else { "${st.reps} reps" }
+}
+
+// ---------------------------------------------------------------------------------------------- a past workout
+
+pub fn workout_page(s: Gym, mut ui: cell.Ui) {
+    let lk = look_of(ui.theme.dark)
+    let unit = s.db.prefs.unit
+    let wi = s.db.workout_at(s.wid)
+    header(mut ui, "Workout", true)
+    if wi < 0 { ui.caption("This workout is gone."); return }
+    let w = s.db.workouts[wi.to_u64()].clone()
+    ui.scroll(cell.Layout { gap: 12.0, pad: 16.0 }) { mut ui =>
+        ui.text(w.name, 24.0, "", true)
+        ui.caption("${long_date(w.day)} · ${hhmm(minute_of_secs(w.began))}")
+        ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+            tile(mut ui, "Time", duration_text(w.ended - w.began), "")
+            tile(mut ui, "Sets", "${w.sets.len()}", "")
+            tile(mut ui, "Volume", volume_text(volume(w.sets), unit), "")
+        }
+        let pos = positions(w)
+        for p in 0..pos.len() {
+            panel(mut ui) { mut ui =>
+                ui.text(ex_name(s.db, pos[p]), 16.0, "", true)
+                for k in sets_at(w, p.to_i64()) {
+                    let st = w.sets[k].clone()
+                    ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+                        ui.col(cell.Layout { width: 50.0 }) { mut ui => ui.caption("Set ${w.sets[k].pos + 1}") }
+                        ui.label(set_text_of(st, unit))
+                        if st.kind == "reps" && e1rm(st.kg, st.reps) > 0.0 { ui.spacer(); ui.caption("e1RM ${wt(e1rm(st.kg, st.reps), unit)}") }
+                    }
+                }
+            }
+        }
+        if w.bw > 0.0 { ui.caption("Body weight that day: ${wt(w.bw, unit)}") }
+        ui.button("w_del", "Delete this workout")
+        ui.style("color", lk.bad.clone())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- measurements
+
+pub fn measure_page(s: Gym, mut ui: cell.Ui) {
+    let unit = s.db.prefs.unit
+    header(mut ui, "Measurements", true)
+    ui.scroll(cell.Layout { gap: 12.0, pad: 16.0 }) { mut ui =>
+        ui.caption("Today, ${long_date(s.today)}. Leave a field empty to keep what was there.")
+        panel(mut ui) { mut ui =>
+            ui.caption("Body weight (${unit})")
+            ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+                round_button(mut ui, "mk-", "−")
+                ui.col(cell.Layout { grow: true }) { mut ui => ui.text_box("m_kg", s.mk, "0.0") }
+                round_button(mut ui, "mk+", "+")
+            }
+        }
+        panel(mut ui) { mut ui =>
+            measure_field(mut ui, "m_waist", "Waist (cm)", s.mwaist)
+            measure_field(mut ui, "m_chest", "Chest (cm)", s.mchest)
+            measure_field(mut ui, "m_arm", "Upper arm (cm)", s.marm)
+            measure_field(mut ui, "m_thigh", "Thigh (cm)", s.mthigh)
+            measure_field(mut ui, "m_fat", "Body fat (%)", s.mfat)
+        }
+        big_button(mut ui, "m_save", "Save", true)
+    }
+}
+
+fn measure_field(mut ui: cell.Ui, key: str, name: str, value: str) {
+    ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+        ui.col(cell.Layout { width: 130.0 }) { mut ui => ui.label(name) }
+        ui.col(cell.Layout { grow: true }) { mut ui => ui.text_box(key, value, "—") }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- your own exercise
+
+pub fn custom_page(s: Gym, mut ui: cell.Ui) {
+    header(mut ui, "Your own exercise", true)
+    ui.scroll(cell.Layout { gap: 12.0, pad: 16.0 }) { mut ui =>
+        ui.text_box("c_name", s.cname, "Name, e.g. Sled push")
+        section(mut ui, "Body part")
+        ui.select("c_part", "Chest\nBack\nShoulders\nArms\nLegs\nCore\nCardio", s.cpart)
+        section(mut ui, "Equipment")
+        ui.select("c_equip", "Barbell\nDumbbell\nBodyweight\nMachine\nCable\nOther", s.cequip)
+        section(mut ui, "Logged as")
+        ui.segmented("c_kind", "Weight × reps\nTime\nCardio", s.ckind)
+        big_button(mut ui, "c_save", "Add exercise", true)
+    }
+}

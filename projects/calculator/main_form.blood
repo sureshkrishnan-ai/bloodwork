@@ -1,0 +1,343 @@
+namespace calculator
+
+// The calculator's window. The arithmetic is in calc.blood (pure, tested by calc_tests.blood); this file sends it
+// the keys and shows what it says: the result and the expression, Standard or Scientific keys, the history.
+
+/// Your own data for MainForm: the form keeps it in `frmMain.data`.
+@derive(std.Json) pub struct MainFormData {
+    calc: Calc = Calc {}
+    scientific: bool = false
+    history_open: bool = false
+    /// the file the history is kept in (main sets it; "" keeps none: the web, Android)
+    history_path: str = ""
+}
+
+/// The form shows the calculator's state: both displays, the C/AC and Deg/Rad captions, which keys are shown.
+pub fn refresh(mut frmMain: MainForm) {
+    let shown = frmMain.data.calc.display()
+    let expr = frmMain.data.calc.expression()
+    frmMain.lbl_display = shown.clone()
+    frmMain.lbl_display_sci = shown.clone()
+    frmMain.lbl_expr = expr.clone()
+    frmMain.lbl_expr_sci = expr.clone()
+    // an error in red (the form's dark colours make it a lighter red)
+    let colour = if frmMain.data.calc.error != "" { "#c4001a" } else { "" }
+    frmMain.lbl_display_color = colour.clone()
+    frmMain.lbl_display_sci_color = colour.clone()
+    frmMain.btn_clear = frmMain.data.calc.clear_caption()
+    frmMain.btn_angle = if frmMain.data.calc.deg { "Deg" } else { "Rad" }
+    let status = if frmMain.data.calc.has_memory { "M" } else { "" }
+    if frmMain.data.scientific && !frmMain.data.calc.deg { status = if status == "" { "RAD" } else { "M RAD" } }
+    frmMain.lbl_status = status
+
+    // Standard or Scientific: the page stack nb_mode shows one set of display labels (and the function keys);
+    // nb_keys shows the keypad or, over it, the history
+    frmMain.seg_mode = if frmMain.data.scientific { 1 } else { 0 }
+    frmMain.nb_mode = frmMain.seg_mode
+    let hist = frmMain.data.history_open
+    frmMain.btn_history = if hist { "Close" } else { "History" }
+    frmMain.nb_keys = if hist { 1 } else { 0 }
+    frmMain.lbl_history_empty = if frmMain.data.calc.history.len() == 0 { "No calculations yet" } else { "" }
+    frmMain.lst_history_items = frmMain.data.calc.history_lines()
+    frmMain.lst_history = -1
+    if frmMain.data.history_path != "" {
+        let path = frmMain.data.history_path.clone()
+        let text = frmMain.data.calc.history_file()
+        frmMain.save_file(path, text)
+    }
+}
+
+fn press_digit(mut frmMain: MainForm, d: str) {
+    frmMain.data.calc.digit(d)
+    refresh(mut frmMain)
+}
+
+fn press_operator(mut frmMain: MainForm, o: str) {
+    frmMain.data.calc.operator(o)
+    refresh(mut frmMain)
+}
+
+fn press_function(mut frmMain: MainForm, name: str) {
+    frmMain.data.calc.function(name)
+    refresh(mut frmMain)
+}
+
+/// MainForm.on_create
+fn form_create(mut frmMain: MainForm) {
+    refresh(mut frmMain)
+}
+
+/// MainForm.on_key: digits, + - * / ^ ( ) % . = Enter, Backspace, Escape (AC), Delete (C), Ctrl+C copies the
+/// result, Ctrl+V pastes a number, Ctrl+H shows the history.
+fn form_key(mut frmMain: MainForm, key: str) {
+    if key == "Ctrl+C" {
+        if frmMain.data.calc.error == "" {
+            let text = number_text(frmMain.data.calc.current())
+            frmMain.copy_to_clipboard(text)
+        }
+        return
+    }
+    if key == "Ctrl+V" {
+        let text = frmMain.clipboard.clone()
+        let _ = frmMain.data.calc.paste(text)
+    } else if key == "Ctrl+H" {
+        frmMain.data.history_open = !frmMain.data.history_open
+    } else if key == "Escape" && frmMain.data.history_open {
+        frmMain.data.history_open = false
+    } else if !frmMain.data.calc.key(key) {
+        return
+    }
+    refresh(mut frmMain)
+}
+
+/// seg_mode.on_change
+fn seg_mode_change(mut frmMain: MainForm) {
+    frmMain.data.scientific = frmMain.seg_mode == 1
+    refresh(mut frmMain)
+}
+
+/// btn_history.on_click
+fn btn_history_click(mut frmMain: MainForm) {
+    frmMain.data.history_open = !frmMain.data.history_open
+    refresh(mut frmMain)
+}
+
+/// btn_history_clear.on_click
+fn btn_history_clear_click(mut frmMain: MainForm) {
+    frmMain.data.calc.clear_history()
+    refresh(mut frmMain)
+}
+
+/// lst_history.on_change: the calculation's result is used again
+fn lst_history_change(mut frmMain: MainForm) {
+    frmMain.data.calc.use_history(frmMain.lst_history)
+    frmMain.data.history_open = false
+    refresh(mut frmMain)
+}
+
+/// btn_angle.on_click
+fn btn_angle_click(mut frmMain: MainForm) {
+    frmMain.data.calc.deg = !frmMain.data.calc.deg
+    refresh(mut frmMain)
+}
+
+/// btn_sin.on_click
+fn btn_sin_click(mut frmMain: MainForm) { press_function(mut frmMain, "sin") }
+
+/// btn_cos.on_click
+fn btn_cos_click(mut frmMain: MainForm) { press_function(mut frmMain, "cos") }
+
+/// btn_tan.on_click
+fn btn_tan_click(mut frmMain: MainForm) { press_function(mut frmMain, "tan") }
+
+/// btn_pi.on_click
+fn btn_pi_click(mut frmMain: MainForm) {
+    frmMain.data.calc.put(PI, "π")
+    refresh(mut frmMain)
+}
+
+/// btn_open.on_click
+fn btn_open_click(mut frmMain: MainForm) {
+    frmMain.data.calc.open_paren()
+    refresh(mut frmMain)
+}
+
+/// btn_close.on_click
+fn btn_close_click(mut frmMain: MainForm) {
+    frmMain.data.calc.close_paren()
+    refresh(mut frmMain)
+}
+
+/// btn_ln.on_click
+fn btn_ln_click(mut frmMain: MainForm) { press_function(mut frmMain, "ln") }
+
+/// btn_log.on_click
+fn btn_log_click(mut frmMain: MainForm) { press_function(mut frmMain, "log") }
+
+/// btn_e.on_click
+fn btn_e_click(mut frmMain: MainForm) {
+    frmMain.data.calc.put(EULER, "e")
+    refresh(mut frmMain)
+}
+
+/// btn_square.on_click
+fn btn_square_click(mut frmMain: MainForm) { press_function(mut frmMain, "sqr") }
+
+/// btn_power.on_click
+fn btn_power_click(mut frmMain: MainForm) { press_operator(mut frmMain, "^") }
+
+/// btn_root.on_click
+fn btn_root_click(mut frmMain: MainForm) { press_function(mut frmMain, "sqrt") }
+
+/// btn_inverse.on_click
+fn btn_inverse_click(mut frmMain: MainForm) { press_function(mut frmMain, "inv") }
+
+/// btn_factorial.on_click
+fn btn_factorial_click(mut frmMain: MainForm) { press_function(mut frmMain, "fact") }
+
+/// btn_mc.on_click
+fn btn_mc_click(mut frmMain: MainForm) {
+    frmMain.data.calc.memory_clear()
+    refresh(mut frmMain)
+}
+
+/// btn_mr.on_click
+fn btn_mr_click(mut frmMain: MainForm) {
+    frmMain.data.calc.memory_recall()
+    refresh(mut frmMain)
+}
+
+/// btn_madd.on_click
+fn btn_madd_click(mut frmMain: MainForm) {
+    frmMain.data.calc.memory_add()
+    refresh(mut frmMain)
+}
+
+/// btn_msub.on_click
+fn btn_msub_click(mut frmMain: MainForm) {
+    frmMain.data.calc.memory_subtract()
+    refresh(mut frmMain)
+}
+
+/// btn_clear.on_click
+fn btn_clear_click(mut frmMain: MainForm) {
+    frmMain.data.calc.clear()
+    refresh(mut frmMain)
+}
+
+/// btn_back.on_click
+fn btn_back_click(mut frmMain: MainForm) {
+    frmMain.data.calc.backspace()
+    refresh(mut frmMain)
+}
+
+/// btn_percent.on_click
+fn btn_percent_click(mut frmMain: MainForm) {
+    frmMain.data.calc.percent()
+    refresh(mut frmMain)
+}
+
+/// btn_div.on_click
+fn btn_div_click(mut frmMain: MainForm) { press_operator(mut frmMain, "÷") }
+
+/// btn_7.on_click
+fn btn_7_click(mut frmMain: MainForm) { press_digit(mut frmMain, "7") }
+
+/// btn_8.on_click
+fn btn_8_click(mut frmMain: MainForm) { press_digit(mut frmMain, "8") }
+
+/// btn_9.on_click
+fn btn_9_click(mut frmMain: MainForm) { press_digit(mut frmMain, "9") }
+
+/// btn_mul.on_click
+fn btn_mul_click(mut frmMain: MainForm) { press_operator(mut frmMain, "×") }
+
+/// btn_4.on_click
+fn btn_4_click(mut frmMain: MainForm) { press_digit(mut frmMain, "4") }
+
+/// btn_5.on_click
+fn btn_5_click(mut frmMain: MainForm) { press_digit(mut frmMain, "5") }
+
+/// btn_6.on_click
+fn btn_6_click(mut frmMain: MainForm) { press_digit(mut frmMain, "6") }
+
+/// btn_sub.on_click
+fn btn_sub_click(mut frmMain: MainForm) { press_operator(mut frmMain, "−") }
+
+/// btn_1.on_click
+fn btn_1_click(mut frmMain: MainForm) { press_digit(mut frmMain, "1") }
+
+/// btn_2.on_click
+fn btn_2_click(mut frmMain: MainForm) { press_digit(mut frmMain, "2") }
+
+/// btn_3.on_click
+fn btn_3_click(mut frmMain: MainForm) { press_digit(mut frmMain, "3") }
+
+/// btn_add.on_click
+fn btn_add_click(mut frmMain: MainForm) { press_operator(mut frmMain, "+") }
+
+/// btn_negate.on_click
+fn btn_negate_click(mut frmMain: MainForm) {
+    frmMain.data.calc.negate()
+    refresh(mut frmMain)
+}
+
+/// btn_0.on_click
+fn btn_0_click(mut frmMain: MainForm) { press_digit(mut frmMain, "0") }
+
+/// btn_dot.on_click
+fn btn_dot_click(mut frmMain: MainForm) {
+    frmMain.data.calc.point()
+    refresh(mut frmMain)
+}
+
+/// btn_eq.on_click
+fn btn_eq_click(mut frmMain: MainForm) {
+    frmMain.data.calc.equals()
+    refresh(mut frmMain)
+}
+
+test "the form: 2 + 3 × 4 = 14 on its keys, then C clears" {
+    let frmMain = main_form_new()
+    btn_2_click(mut frmMain); btn_add_click(mut frmMain); btn_3_click(mut frmMain); btn_mul_click(mut frmMain)
+    btn_4_click(mut frmMain)
+    assert frmMain.lbl_expr == "2 + 3 ×"
+    assert frmMain.btn_clear == "C"
+    btn_eq_click(mut frmMain)
+    assert frmMain.lbl_display == "14"
+    assert frmMain.lbl_expr == "2 + 3 × 4 ="
+    assert frmMain.btn_clear == "AC"
+    btn_clear_click(mut frmMain)
+    assert frmMain.lbl_display == "0"
+}
+
+test "the form: keyboard, copy and paste" {
+    let frmMain = main_form_new()
+    form_key(mut frmMain, "9")
+    form_key(mut frmMain, "*")
+    form_key(mut frmMain, "9")
+    form_key(mut frmMain, "Enter")
+    assert frmMain.lbl_display == "81"
+    form_key(mut frmMain, "Ctrl+C")
+    assert frmMain.clip_text == "81"
+    assert frmMain.clip_stamp == 1
+    frmMain.clipboard = "1,000"
+    form_key(mut frmMain, "Ctrl+V")
+    assert frmMain.lbl_display == "1,000"
+    form_key(mut frmMain, "Escape")
+    assert frmMain.lbl_display == "0"
+}
+
+test "the form: scientific keys and the history panel" {
+    let frmMain = main_form_new()
+    assert frmMain.nb_mode == 0
+    frmMain.seg_mode = 1
+    seg_mode_change(mut frmMain)
+    assert frmMain.nb_mode == 1
+    btn_9_click(mut frmMain)
+    btn_root_click(mut frmMain)
+    assert frmMain.lbl_display_sci == "3"
+    assert frmMain.lbl_expr_sci == "√(9)"
+    btn_eq_click(mut frmMain)
+    btn_history_click(mut frmMain)
+    assert frmMain.nb_keys == 1 && frmMain.lbl_history_empty == ""
+    assert frmMain.lst_history_items == "√(9) = 3"
+    btn_5_click(mut frmMain)
+    frmMain.lst_history = 0
+    lst_history_change(mut frmMain)
+    assert frmMain.lbl_display_sci == "3"
+    assert frmMain.nb_keys == 0
+}
+
+test "the form: divide by zero shows an error in red" {
+    let frmMain = main_form_new()
+    form_key(mut frmMain, "1")
+    form_key(mut frmMain, "/")
+    form_key(mut frmMain, "0")
+    form_key(mut frmMain, "=")
+    assert frmMain.lbl_display == ERR_DIV0
+    assert frmMain.lbl_display_color != ""
+    form_key(mut frmMain, "4")
+    assert frmMain.lbl_display == "4"
+    assert frmMain.lbl_display_color == ""
+}

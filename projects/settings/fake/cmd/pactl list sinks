@@ -1,0 +1,12 @@
+Sink #61
+	State: SUSPENDED
+	Name: alsa_output.analog-stereo
+	Description: Built-in Audio Analog Stereo
+	Mute: no
+	Volume: front-left: 45875 / 70% / -9.29 dB,   front-right: 45875 / 70% / -9.29 dB
+
+Sink #70
+	Name: bluez_output.headset
+	Description: Headset
+	Mute: yes
+	Volume: front-left: 32768 / 50% / -18.06 dB

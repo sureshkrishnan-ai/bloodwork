@@ -1,0 +1,1322 @@
+{
+  "name": "MainForm",
+  "caption": "Calculator",
+  "size": [
+    340,
+    524
+  ],
+  "children": [
+    {
+      "type": "Segmented",
+      "name": "seg_mode",
+      "bounds": [
+        12,
+        8,
+        196,
+        30
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "items": "Standard\nScientific",
+        "selected": 0,
+        "color": "#e3e5e9",
+        "selected_color": "#fdfdfd",
+        "text_color": "#1d1d1f",
+        "font_size": 13.0
+      },
+      "events": {
+        "on_change": "seg_mode_change"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "lbl_status",
+      "bounds": [
+        214,
+        8,
+        40,
+        30
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "",
+        "text_color": "#636366",
+        "font_size": 12.0,
+        "align": "Center"
+      },
+      "events": {}
+    },
+    {
+      "type": "Button",
+      "name": "btn_history",
+      "bounds": [
+        256,
+        8,
+        72,
+        30
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "History",
+        "color": "#f3f4f6",
+        "text_color": "#1d1d1f",
+        "font_size": 13.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_history_click"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "lbl_expr",
+      "bounds": [
+        12,
+        96,
+        316,
+        24
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "",
+        "text_color": "#636366",
+        "font_size": 17.0,
+        "align": "Right"
+      },
+      "events": {}
+    },
+    {
+      "type": "Label",
+      "name": "lbl_display",
+      "bounds": [
+        12,
+        120,
+        316,
+        72
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "0",
+        "text_color": "#1d1d1f",
+        "font_size": 48.0,
+        "align": "Right",
+        "fit_text": true
+      },
+      "events": {}
+    },
+    {
+      "type": "Label",
+      "name": "lbl_expr_sci",
+      "bounds": [
+        12,
+        40,
+        316,
+        24
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "",
+        "text_color": "#636366",
+        "font_size": 13.0,
+        "align": "Right"
+      },
+      "events": {}
+    },
+    {
+      "type": "Label",
+      "name": "lbl_display_sci",
+      "bounds": [
+        12,
+        64,
+        316,
+        32
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "0",
+        "text_color": "#1d1d1f",
+        "font_size": 28.0,
+        "align": "Right",
+        "fit_text": true
+      },
+      "events": {}
+    },
+    {
+      "type": "Button",
+      "name": "btn_angle",
+      "bounds": [
+        12,
+        104,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "Deg",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_angle_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_sin",
+      "bounds": [
+        77,
+        104,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "sin",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_sin_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_cos",
+      "bounds": [
+        142,
+        104,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "cos",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_cos_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_tan",
+      "bounds": [
+        207,
+        104,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "tan",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_tan_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_pi",
+      "bounds": [
+        272,
+        104,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "π",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_pi_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_open",
+      "bounds": [
+        12,
+        136,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "(",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_open_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_close",
+      "bounds": [
+        77,
+        136,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": ")",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_close_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_ln",
+      "bounds": [
+        142,
+        136,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "ln",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_ln_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_log",
+      "bounds": [
+        207,
+        136,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "log",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_log_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_e",
+      "bounds": [
+        272,
+        136,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "e",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_e_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_square",
+      "bounds": [
+        12,
+        168,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "x²",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_square_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_power",
+      "bounds": [
+        77,
+        168,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "x^y",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_power_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_root",
+      "bounds": [
+        142,
+        168,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "√",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_root_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_inverse",
+      "bounds": [
+        207,
+        168,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "1/x",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_inverse_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_factorial",
+      "bounds": [
+        272,
+        168,
+        56,
+        28
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "n!",
+        "color": "#e9ebee",
+        "text_color": "#1d1d1f",
+        "font_size": 14.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_factorial_click"
+      }
+    },
+    {
+      "type": "Panel",
+      "name": "pnl_history",
+      "bounds": [
+        12,
+        200,
+        316,
+        312
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "color": "#fffffd",
+        "radius": 14.0,
+        "border_color": "#d9dce1"
+      },
+      "events": {}
+    },
+    {
+      "type": "Label",
+      "name": "lbl_history_title",
+      "bounds": [
+        28,
+        208,
+        150,
+        24
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "History",
+        "text_color": "#1d1d1f",
+        "font_size": 15.0,
+        "align": "Left",
+        "bold": true
+      },
+      "events": {}
+    },
+    {
+      "type": "Button",
+      "name": "btn_history_clear",
+      "bounds": [
+        248,
+        208,
+        64,
+        24
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "Clear",
+        "color": "#e3e5e9",
+        "text_color": "#1d1d1f",
+        "font_size": 13.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_history_clear_click"
+      }
+    },
+    {
+      "type": "ListBox",
+      "name": "lst_history",
+      "bounds": [
+        20,
+        240,
+        300,
+        264
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "items": "",
+        "selected": -1,
+        "color": "#fffffd",
+        "text_color": "#1d1d1f",
+        "font_size": 15.0
+      },
+      "events": {
+        "on_change": "lst_history_change"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "lbl_history_empty",
+      "bounds": [
+        20,
+        320,
+        300,
+        24
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "No calculations yet",
+        "text_color": "#636366",
+        "font_size": 14.0,
+        "align": "Center"
+      },
+      "events": {}
+    },
+    {
+      "type": "Button",
+      "name": "btn_mc",
+      "bounds": [
+        12,
+        200,
+        73,
+        32
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "MC",
+        "color": "#f3f4f6",
+        "text_color": "#636366",
+        "font_size": 13.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_mc_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_mr",
+      "bounds": [
+        93,
+        200,
+        73,
+        32
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "MR",
+        "color": "#f3f4f6",
+        "text_color": "#636366",
+        "font_size": 13.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_mr_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_madd",
+      "bounds": [
+        174,
+        200,
+        73,
+        32
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "M+",
+        "color": "#f3f4f6",
+        "text_color": "#636366",
+        "font_size": 13.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_madd_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_msub",
+      "bounds": [
+        255,
+        200,
+        73,
+        32
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "M−",
+        "color": "#f3f4f6",
+        "text_color": "#636366",
+        "font_size": 13.0,
+        "bold": false,
+        "radius": 8.0
+      },
+      "events": {
+        "on_click": "btn_msub_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_clear",
+      "bounds": [
+        12,
+        240,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "AC",
+        "color": "#e3e5e9",
+        "text_color": "#1d1d1f",
+        "font_size": 19.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_clear_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_back",
+      "bounds": [
+        93,
+        240,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "⌫",
+        "color": "#e3e5e9",
+        "text_color": "#1d1d1f",
+        "font_size": 19.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_back_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_percent",
+      "bounds": [
+        174,
+        240,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "%",
+        "color": "#e3e5e9",
+        "text_color": "#1d1d1f",
+        "font_size": 19.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_percent_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_div",
+      "bounds": [
+        255,
+        240,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "÷",
+        "color": "#dce9f9",
+        "text_color": "#0055b3",
+        "font_size": 30.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_div_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_7",
+      "bounds": [
+        12,
+        296,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "7",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_7_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_8",
+      "bounds": [
+        93,
+        296,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "8",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_8_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_9",
+      "bounds": [
+        174,
+        296,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "9",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_9_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_mul",
+      "bounds": [
+        255,
+        296,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "×",
+        "color": "#dce9f9",
+        "text_color": "#0055b3",
+        "font_size": 28.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_mul_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_4",
+      "bounds": [
+        12,
+        352,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "4",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_4_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_5",
+      "bounds": [
+        93,
+        352,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "5",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_5_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_6",
+      "bounds": [
+        174,
+        352,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "6",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_6_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_sub",
+      "bounds": [
+        255,
+        352,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "−",
+        "color": "#dce9f9",
+        "text_color": "#0055b3",
+        "font_size": 28.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_sub_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_1",
+      "bounds": [
+        12,
+        408,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "1",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_1_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_2",
+      "bounds": [
+        93,
+        408,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "2",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_2_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_3",
+      "bounds": [
+        174,
+        408,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "3",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_3_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_add",
+      "bounds": [
+        255,
+        408,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "+",
+        "color": "#dce9f9",
+        "text_color": "#0055b3",
+        "font_size": 28.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_add_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_negate",
+      "bounds": [
+        12,
+        464,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "±",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_negate_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_0",
+      "bounds": [
+        93,
+        464,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "0",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_0_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_dot",
+      "bounds": [
+        174,
+        464,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": ".",
+        "color": "#ffffff",
+        "text_color": "#1d1d1f",
+        "font_size": 22.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_dot_click"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "btn_eq",
+      "bounds": [
+        255,
+        464,
+        73,
+        48
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "=",
+        "color": "#0066cc",
+        "text_color": "#fffffe",
+        "font_size": 24.0,
+        "bold": false,
+        "radius": 12.0
+      },
+      "events": {
+        "on_click": "btn_eq_click"
+      }
+    },
+    {
+      "type": "PageStack",
+      "name": "nb_mode",
+      "bounds": [
+        12,
+        517,
+        150,
+        5
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "items": "lbl_expr,lbl_display\nlbl_expr_sci,lbl_display_sci,btn_angle,btn_sin,btn_cos,btn_tan,btn_pi,btn_open,btn_close,btn_ln,btn_log,btn_e,btn_square,btn_power,btn_root,btn_inverse,btn_factorial",
+        "selected": 0
+      },
+      "events": {}
+    },
+    {
+      "type": "PageStack",
+      "name": "nb_keys",
+      "bounds": [
+        178,
+        517,
+        150,
+        5
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "items": "btn_mc,btn_mr,btn_madd,btn_msub,btn_clear,btn_back,btn_percent,btn_div,btn_7,btn_8,btn_9,btn_mul,btn_4,btn_5,btn_6,btn_sub,btn_1,btn_2,btn_3,btn_add,btn_negate,btn_0,btn_dot,btn_eq\npnl_history,lbl_history_title,btn_history_clear,lst_history,lbl_history_empty",
+        "selected": 0
+      },
+      "events": {}
+    }
+  ],
+  "components": [],
+  "props": {
+    "color": "#f3f4f6",
+    "dark_colors": {
+      "#f3f4f6": "#1c1c1e",
+      "#ffffff": "#2e2e31",
+      "#e3e5e9": "#3d3d41",
+      "#dce9f9": "#1c3553",
+      "#0055b3": "#8cc2ff",
+      "#0066cc": "#3b9bff",
+      "#fffffe": "#001a3a",
+      "#1d1d1f": "#f5f5f7",
+      "#636366": "#a1a1a6",
+      "#e9ebee": "#29292c",
+      "#fffffd": "#2a2a2d",
+      "#d9dce1": "#3a3a3c",
+      "#fdfdfd": "#636366",
+      "#d8d8dc": "#3d3d41",
+      "#c4001a": "#ff6961"
+    }
+  },
+  "events": {
+    "on_create": "form_create",
+    "on_key": "form_key"
+  },
+  "window": {
+    "scale_controls": true,
+    "min_width": 300,
+    "min_height": 460
+  }
+}

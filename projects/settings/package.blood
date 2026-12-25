@@ -1,0 +1,10 @@
+Package {
+    name: "system_settings"
+    version: "0.1.0"
+    entry: "system_settings.main"
+    caps: [.Fs, .Env, .Clock, .Process]
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "bloodcell", source: .Path { path: "../../../bloodcell" }, allow_ffi: true }
+    ]
+}

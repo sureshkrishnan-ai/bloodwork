@@ -1,0 +1,27 @@
+namespace calculator
+
+/// The calculator's window, light or dark as the system is, with the history kept between runs.
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+    provide { std.sys.SystemFs } {
+        provide { ui.WindowHost } {
+            let f = main_form_new()
+            f.data.history_path = history_path()
+            let text = try { std.sys.Fs.read_text(f.data.history_path)? } catch { _ => "" }
+            f.data.calc.load_history(text)
+            refresh(mut f)
+            cell.run_themed(MAIN_FORM_CAPTION, MAIN_FORM_W, MAIN_FORM_H, cell.Theme.system(), f)
+        }
+    }
+    }
+}
+
+/// $CALCULATOR_HISTORY, else ~/.local/share/bloodwork-calculator/history.txt ($XDG_DATA_HOME when set).
+fn history_path() -> str needs { std.sys.Env } {
+    let own = try { std.os.env("CALCULATOR_HISTORY")? } catch { _ => "" }
+    if own != "" { return own }
+    let data = try { std.os.env("XDG_DATA_HOME")? } catch { _ => "" }
+    let home = try { std.os.env("HOME")? } catch { _ => "/tmp" }
+    let base = if data != "" { data } else { "${home}/.local/share" }
+    "${base}/bloodwork-calculator/history.txt"
+}

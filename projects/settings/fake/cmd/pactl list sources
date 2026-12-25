@@ -1,0 +1,11 @@
+Source #62
+	Name: alsa_output.analog-stereo.monitor
+	Description: Monitor of Built-in Audio
+	Mute: no
+	Volume: front-left: 65536 / 100% / 0.00 dB
+
+Source #63
+	Name: alsa_input.analog-stereo
+	Description: Built-in Microphone
+	Mute: no
+	Volume: front-left: 52429 / 80% / -5.81 dB

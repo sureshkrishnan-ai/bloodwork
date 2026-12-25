@@ -1,0 +1,46 @@
+# Section | Title | file (site/content/<file>.md). Built by Bloodcell's tools/site/cell_site: cell_site <this folder>
+Start | Bloodwork | index
+Start | Install and run | install
+Start | A tour of Bloodwork | tour
+Start | Create a project | new-project
+Start | Tutorial: a tip calculator | tutorial
+Start | Forms in five steps | forms-quick
+Start | Samples | samples
+Visual Blood | Visual Blood | visual-blood
+Visual Blood | The form designer | designer
+Visual Blood | Structure view | structure
+Visual Blood | Object Inspector | inspector
+Visual Blood | Property editors (…) | property-editors
+Visual Blood | Events and handlers | events
+Visual Blood | Fields at run time | fields
+Visual Blood | Menu designer | menu-designer
+Visual Blood | Non-visual components | non-visual
+Visual Blood | Generated files | generated
+Visual Blood | Several forms and namespaces | forms-namespaces
+Visual Blood | Terminal (TUI) forms | tui-apps
+Tool Palette | Tool Palette | palette
+Tool Palette | Basic | palette-basic
+Tool Palette | Lists | palette-lists
+Tool Palette | Inputs | palette-inputs
+Tool Palette | Dates | palette-dates
+Tool Palette | Data | palette-data
+Tool Palette | Feedback | palette-feedback
+Tool Palette | Media | palette-media
+Tool Palette | Layout | palette-layout
+Tool Palette | Menus | palette-menus
+Tool Palette | TUI | palette-tui
+Tool Palette | All controls at a glance | palette-reference
+Code | Code editor | code-editor
+Code | Completion and the language server | completion
+Run | Run targets | run-targets
+Run | Android | android
+Run | Web | run-web
+Run | Debugging | debugging
+Run | Messages, Terminal and Find | panes
+Settings | Settings and themes | settings
+Settings | Project options | project-options
+Settings | Keyboard shortcuts | keys
+Settings | Command palette | command-palette
+Settings | AI assistant | ai
+Reference | The .form file | form-file
+Reference | Limits | limits

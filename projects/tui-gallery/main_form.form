@@ -1,0 +1,1982 @@
+{
+  "name": "MainForm",
+  "caption": "Terminal UI gallery",
+  "kind": "Tui",
+  "size": [
+    1000,
+    600
+  ],
+  "children": [
+    {
+      "type": "TuiMenuBar",
+      "name": "menu",
+      "bounds": [
+        0,
+        0,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right"
+      ],
+      "props": {
+        "menus": "&File: &Toast|&Confirm…|-|&Quit\tCtrl+Q; &View: &Light theme|&Dark theme|-|&Next page; &Help: &Commands\tCtrl+P|&About",
+        "right_text": "Bloodcell TUI"
+      },
+      "events": {
+        "on_item": "menu_item"
+      }
+    },
+    {
+      "type": "TuiTabs",
+      "name": "tabs",
+      "bounds": [
+        0,
+        20,
+        1000,
+        540
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "active_page": 0
+      },
+      "events": {
+        "on_change": "tabs_change"
+      },
+      "children": [
+        {
+          "type": "TuiTabSheet",
+          "name": "pgInputs",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Inputs"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblName",
+              "bounds": [
+                10,
+                0,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Name"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtName",
+              "bounds": [
+                120,
+                0,
+                260,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "Your name"
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblPass",
+              "bounds": [
+                10,
+                40,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Password"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtPass",
+              "bounds": [
+                120,
+                40,
+                260,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "password": true,
+                "placeholder": "secret"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblPhone",
+              "bounds": [
+                10,
+                80,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Phone"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiMaskedEdit",
+              "name": "mskPhone",
+              "bounds": [
+                120,
+                80,
+                260,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "mask": "(999) 999-9999"
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblQty",
+              "bounds": [
+                10,
+                120,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Quantity"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiNumberEdit",
+              "name": "numQty",
+              "bounds": [
+                120,
+                120,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "value": 2,
+                "min": 1,
+                "max": 99
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblPrice",
+              "bounds": [
+                10,
+                160,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Price"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiNumberEdit",
+              "name": "numPrice",
+              "bounds": [
+                120,
+                160,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "value": 9.99,
+                "step": 0.5,
+                "decimals": 2,
+                "max": 1000
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblDate",
+              "bounds": [
+                10,
+                200,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Date"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiDateEdit",
+              "name": "dteWhen",
+              "bounds": [
+                120,
+                200,
+                160,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "date": "2026-12-24"
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblSize",
+              "bounds": [
+                10,
+                240,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Size"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiComboBox",
+              "name": "cbSize",
+              "bounds": [
+                120,
+                240,
+                160,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "items": "Small\nMedium\nLarge\nExtra large",
+                "item_index": 1
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiCheckBox",
+              "name": "chkNews",
+              "bounds": [
+                10,
+                280,
+                320,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Send me the newsletter"
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiSwitch",
+              "name": "swWifi",
+              "bounds": [
+                10,
+                300,
+                320,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Wi-Fi",
+                "checked": true
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblVol",
+              "bounds": [
+                10,
+                340,
+                100,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Volume"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiSlider",
+              "name": "sldVol",
+              "bounds": [
+                120,
+                340,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "position": 60
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnSave",
+              "bounds": [
+                10,
+                380,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Save",
+                "default": true
+              },
+              "events": {
+                "on_click": "btnSave_click"
+              }
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnClear",
+              "bounds": [
+                150,
+                380,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Clear"
+              },
+              "events": {
+                "on_click": "btnClear_click"
+              }
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnTheme",
+              "bounds": [
+                290,
+                380,
+                150,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Light theme"
+              },
+              "events": {
+                "on_click": "btnTheme_click"
+              }
+            },
+            {
+              "type": "TuiLink",
+              "name": "lnkSite",
+              "bounds": [
+                10,
+                420,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "example.com",
+                "url": "https://example.com"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiRadioGroup",
+              "name": "rgShip",
+              "bounds": [
+                460,
+                0,
+                260,
+                100
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Shipping",
+                "items": "Standard\nExpress\nPick up"
+              },
+              "events": {
+                "on_change": "edtName_change"
+              }
+            },
+            {
+              "type": "TuiSpinner",
+              "name": "spin",
+              "bounds": [
+                740,
+                20,
+                220,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Syncing…"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblEcho",
+              "bounds": [
+                460,
+                120,
+                500,
+                80
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Type in the fields: what you chose shows here.",
+                "color": "#7d8590"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiStatusDot",
+              "name": "dotDb",
+              "bounds": [
+                460,
+                220,
+                240,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Database",
+                "state": "Ok"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiStatusDot",
+              "name": "dotCache",
+              "bounds": [
+                460,
+                240,
+                240,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Cache",
+                "state": "Warn"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiStatusDot",
+              "name": "dotMail",
+              "bounds": [
+                460,
+                260,
+                240,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Mail relay",
+                "state": "Error"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiStatusDot",
+              "name": "dotBackup",
+              "bounds": [
+                460,
+                280,
+                240,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Backups",
+                "state": "Busy"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiStatusDot",
+              "name": "dotPrint",
+              "bounds": [
+                460,
+                300,
+                240,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Printer",
+                "state": "Off"
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgLists",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Lists"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiListBox",
+              "name": "lbFruit",
+              "bounds": [
+                0,
+                0,
+                220,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Fruit",
+                "items": "Apple\nBanana\nCherry\nDate\nElderberry\nFig\nGrape\nHoneydew\nKiwi\nLemon\nMango"
+              },
+              "events": {
+                "on_select": "any_select",
+                "on_open": "any_open"
+              }
+            },
+            {
+              "type": "TuiTable",
+              "name": "tblPeople",
+              "bounds": [
+                230,
+                0,
+                420,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "People",
+                "columns": "Name:12|City:14|Age:5",
+                "rows": "Ada|London|36\nLinus|Helsinki|54\nGrace|New York|85\nAlan|Manchester|41\nKaren|Bristol|67\nDennis|Berkeley|70"
+              },
+              "events": {
+                "on_select": "any_select",
+                "on_open": "any_open"
+              }
+            },
+            {
+              "type": "TuiTree",
+              "name": "tvFiles",
+              "bounds": [
+                660,
+                0,
+                320,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Project",
+                "items": "src\n  main.blood\n  ui\n    form.blood\n    theme.blood\ntests\n  form_tests.blood\nREADME.md\npackage.blood"
+              },
+              "events": {
+                "on_select": "any_select",
+                "on_open": "any_open"
+              }
+            },
+            {
+              "type": "TuiMessageList",
+              "name": "msgs",
+              "bounds": [
+                0,
+                240,
+                640,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Inbox",
+                "items": "Ada Lovelace|Notes on the engine|09:12|u\nLinus|Patch review: tty fixes|08:40|u\nGrace Hopper|Compiler talk slides|Mon|s\nAlan Turing|Re: the halting problem|Sun|\nKaren|Lunch on Friday?|Sat|"
+              },
+              "events": {
+                "on_select": "any_select",
+                "on_open": "any_open"
+              }
+            },
+            {
+              "type": "TuiFilePicker",
+              "name": "fpFiles",
+              "bounds": [
+                650,
+                240,
+                330,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "directory": ".",
+                "title": "Files"
+              },
+              "events": {
+                "on_open": "any_open"
+              }
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgData",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Data"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiDataGrid",
+              "name": "dgStocks",
+              "bounds": [
+                0,
+                0,
+                500,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Market (click a title, < > s)",
+                "rows": "AAPL|227.48|+1.24|52.1M\nMSFT|415.10|-0.82|18.4M\nNVDA|138.07|+3.91|201.3M\nTSLA|249.85|-2.47|88.0M\nAMZN|186.40|+0.35|35.2M\nGOOG|171.11|-0.12|21.7M\nMETA|573.25|+2.08|11.9M"
+              },
+              "events": {
+                "on_sort": "dgStocks_sort",
+                "on_select": "any_select"
+              }
+            },
+            {
+              "type": "TuiLog",
+              "name": "logEvents",
+              "bounds": [
+                510,
+                0,
+                470,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Events",
+                "lines": "INFO gallery started\nDEBUG theme: dark\nWARN cache warming up"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiTerminal",
+              "name": "term",
+              "bounds": [
+                0,
+                240,
+                500,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "command": "blood test",
+                "lines": "celltui: 5 tests\nbatatui: 36 tests\nok listed=41 passed=41 failed=0"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiMarkdown",
+              "name": "mdNotes",
+              "bounds": [
+                510,
+                240,
+                470,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Notes",
+                "text": "# Bloodcell TUI\n\nTerminal forms for **Blood**, drawn with *batatui*.\n\n- Tab moves the focus\n- F10 opens the menu\n- Ctrl+P: commands\n\n> Up / Down scroll this text.\n\nRun it with `blood run`."
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgCharts",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Charts"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiGauge",
+              "name": "gCpu",
+              "bounds": [
+                0,
+                0,
+                400,
+                60
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "CPU",
+                "position": 42
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLineGauge",
+              "name": "lgMem",
+              "bounds": [
+                0,
+                60,
+                400,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Memory",
+                "position": 63,
+                "color": "#3fb950"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiSparkline",
+              "name": "spkNet",
+              "bounds": [
+                0,
+                100,
+                400,
+                100
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Network",
+                "values": "3 5 2 7 4 8 6 9 5 7 3 6 8 4 9 7 5 8"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiBarChart",
+              "name": "bars",
+              "bounds": [
+                410,
+                0,
+                570,
+                200
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Commits per day",
+                "values": "Mon:4\nTue:7\nWed:5\nThu:9\nFri:6\nSat:2\nSun:1"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiChart",
+              "name": "chart",
+              "bounds": [
+                0,
+                200,
+                480,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Load",
+                "series": "CPU: 20 35 30 50 45 70 55 80 60 75\nGPU: 5 15 30 20 45 35 60 50 65 55"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiPieChart",
+              "name": "pie",
+              "bounds": [
+                490,
+                200,
+                300,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Budget",
+                "donut": true,
+                "values": "Rent:1200\nFood:450\nTravel:300\nOther:150"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCanvas",
+              "name": "cnv",
+              "bounds": [
+                800,
+                200,
+                180,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Canvas",
+                "shapes": "rect 10 10 80 80 cyan\nline 10 10 90 90 yellow\ncircle 50 50 25 lightgreen\nlabel 20 92 Hi"
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgDisplay",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Display"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiBigText",
+              "name": "bigClock",
+              "bounds": [
+                10,
+                0,
+                300,
+                60
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "12:45"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiBigText",
+              "name": "bigLarge",
+              "bounds": [
+                10,
+                80,
+                600,
+                100
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "BLOOD",
+                "size": "Large"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiQrCode",
+              "name": "qr",
+              "bounds": [
+                640,
+                0,
+                330,
+                340
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "text": "https://example.com"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiImage",
+              "name": "img",
+              "bounds": [
+                10,
+                200,
+                200,
+                160
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "path": "assets/logo.png"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCalendar",
+              "name": "cal",
+              "bounds": [
+                230,
+                200,
+                240,
+                200
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "December"
+              },
+              "events": {
+                "on_change": "cal_change"
+              }
+            },
+            {
+              "type": "TuiAlarmBanner",
+              "name": "alarm",
+              "bounds": [
+                0,
+                440,
+                980,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top",
+                "Right"
+              ],
+              "props": {
+                "text": "Tank 2 level high (92 %): press Enter to acknowledge"
+              },
+              "events": {
+                "on_change": "alarm_change"
+              }
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgLayout",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Layout"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiPanel",
+              "name": "pnl",
+              "bounds": [
+                0,
+                0,
+                300,
+                160
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Panel"
+              },
+              "events": {},
+              "children": [
+                {
+                  "type": "TuiLabel",
+                  "name": "lblInPanel",
+                  "bounds": [
+                    10,
+                    0,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Inside a panel"
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkInPanel",
+                  "bounds": [
+                    10,
+                    40,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "A check box"
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiButton",
+                  "name": "btnInPanel",
+                  "bounds": [
+                    10,
+                    80,
+                    120,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Button"
+                  },
+                  "events": {
+                    "on_click": "btnSave_click"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "TuiScrollBox",
+              "name": "sbOptions",
+              "bounds": [
+                310,
+                0,
+                300,
+                160
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Scroll box"
+              },
+              "events": {},
+              "children": [
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt0",
+                  "bounds": [
+                    10,
+                    0,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 1",
+                    "checked": true
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt1",
+                  "bounds": [
+                    10,
+                    20,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 2",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt2",
+                  "bounds": [
+                    10,
+                    40,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 3",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt3",
+                  "bounds": [
+                    10,
+                    60,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 4",
+                    "checked": true
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt4",
+                  "bounds": [
+                    10,
+                    80,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 5",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt5",
+                  "bounds": [
+                    10,
+                    100,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 6",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt6",
+                  "bounds": [
+                    10,
+                    120,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 7",
+                    "checked": true
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt7",
+                  "bounds": [
+                    10,
+                    140,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 8",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt8",
+                  "bounds": [
+                    10,
+                    160,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 9",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt9",
+                  "bounds": [
+                    10,
+                    180,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 10",
+                    "checked": true
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt10",
+                  "bounds": [
+                    10,
+                    200,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 11",
+                    "checked": false
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiCheckBox",
+                  "name": "chkOpt11",
+                  "bounds": [
+                    10,
+                    220,
+                    240,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Option 12",
+                    "checked": false
+                  },
+                  "events": {}
+                }
+              ]
+            },
+            {
+              "type": "TuiCollapsible",
+              "name": "colAdv",
+              "bounds": [
+                620,
+                0,
+                360,
+                160
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Advanced"
+              },
+              "events": {},
+              "children": [
+                {
+                  "type": "TuiLabel",
+                  "name": "lblRetries",
+                  "bounds": [
+                    10,
+                    20,
+                    100,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Retries"
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiNumberEdit",
+                  "name": "numRetries",
+                  "bounds": [
+                    120,
+                    20,
+                    100,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "value": 3,
+                    "max": 10
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiSwitch",
+                  "name": "swVerbose",
+                  "bounds": [
+                    10,
+                    60,
+                    300,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Verbose output"
+                  },
+                  "events": {}
+                }
+              ]
+            },
+            {
+              "type": "TuiSplitPane",
+              "name": "split",
+              "bounds": [
+                0,
+                180,
+                620,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "ratio": 40
+              },
+              "events": {},
+              "children": [
+                {
+                  "type": "TuiListBox",
+                  "name": "lbLeft",
+                  "bounds": [
+                    0,
+                    0,
+                    100,
+                    100
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "title": "Left side",
+                    "items": "One\nTwo\nThree"
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiMemo",
+                  "name": "mmoRight",
+                  "bounds": [
+                    0,
+                    0,
+                    100,
+                    100
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "title": "Right side (a Memo)",
+                    "text": "Type here.\nEnter adds a line;\narrows move."
+                  },
+                  "events": {}
+                }
+              ]
+            },
+            {
+              "type": "TuiScrollbar",
+              "name": "scr",
+              "bounds": [
+                630,
+                180,
+                10,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "position": 30,
+                "content_length": 100,
+                "viewport": 20
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblScr",
+              "bounds": [
+                650,
+                180,
+                320,
+                60
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "← a Scrollbar (batatui). The panes on the left split at 40 %."
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgDialogs",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Dialogs"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblDlg",
+              "bounds": [
+                10,
+                0,
+                900,
+                40
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Dialogs, menus and messages are overlays: they open over the form and take the keys until they close."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnConfirm",
+              "bounds": [
+                10,
+                60,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Confirm…"
+              },
+              "events": {
+                "on_click": "btnConfirm_click"
+              }
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnInput",
+              "bounds": [
+                210,
+                60,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Input…"
+              },
+              "events": {
+                "on_click": "btnInput_click"
+              }
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnCmd",
+              "bounds": [
+                410,
+                60,
+                220,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Command palette"
+              },
+              "events": {
+                "on_click": "btnCmd_click"
+              }
+            },
+            {
+              "type": "TuiButton",
+              "name": "btnToast",
+              "bounds": [
+                650,
+                60,
+                140,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Toast"
+              },
+              "events": {
+                "on_click": "btnToast_click"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblResult",
+              "bounds": [
+                10,
+                100,
+                900,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Result: (nothing yet)",
+                "bold": true
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiPanel",
+              "name": "pnlPopup",
+              "bounds": [
+                10,
+                140,
+                440,
+                120
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Right-click in here"
+              },
+              "events": {},
+              "children": [
+                {
+                  "type": "TuiLabel",
+                  "name": "lblPopupHelp",
+                  "bounds": [
+                    10,
+                    20,
+                    400,
+                    40
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "A PopupMenu opens where you click (its target is this panel)."
+                  },
+                  "events": {}
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "TuiKeyHelp",
+      "name": "keys",
+      "bounds": [
+        0,
+        560,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "keys": "Tab=next, ←→=page, F10=menu, Ctrl+P=commands, Ctrl+Q=quit"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusBar",
+      "name": "status",
+      "bounds": [
+        0,
+        580,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "panels": "Ready|7 pages, 53 controls|batatui (MIT)"
+      },
+      "events": {}
+    }
+  ],
+  "components": [
+    {
+      "type": "TuiTimer",
+      "name": "tmr",
+      "props": {
+        "interval_ms": 1000
+      },
+      "events": {
+        "on_timer": "tmr_timer"
+      }
+    },
+    {
+      "type": "TuiConfirmDialog",
+      "name": "dlgConfirm",
+      "props": {
+        "title": "Delete",
+        "text": "Delete the selected file?",
+        "ok_caption": "Delete"
+      },
+      "events": {
+        "on_close": "dlgConfirm_close"
+      }
+    },
+    {
+      "type": "TuiInputDialog",
+      "name": "dlgInput",
+      "props": {
+        "title": "Rename",
+        "prompt": "New name:",
+        "text": "notes.txt"
+      },
+      "events": {
+        "on_close": "dlgInput_close"
+      }
+    },
+    {
+      "type": "TuiCommandPalette",
+      "name": "cmd",
+      "props": {
+        "commands": "toast=Show a toast|t\ntheme=Toggle the theme|\nnext=Next page|\nconfirm=Confirm dialog|\nquit=Quit|Ctrl+Q"
+      },
+      "events": {
+        "on_item": "cmd_item"
+      }
+    },
+    {
+      "type": "TuiPopupMenu",
+      "name": "pm",
+      "props": {
+        "items": "Cu&t|&Copy|&Paste|-|Select &All",
+        "target": "pnlPopup"
+      },
+      "events": {
+        "on_item": "pm_item"
+      }
+    },
+    {
+      "type": "TuiToast",
+      "name": "toast",
+      "props": {
+        "duration_ms": 2500
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiShortcuts",
+      "name": "sc",
+      "props": {
+        "keys": "F5=refresh, F2=rename"
+      },
+      "events": {
+        "on_item": "sc_item"
+      }
+    }
+  ],
+  "events": {
+    "on_create": "form_create"
+  }
+}

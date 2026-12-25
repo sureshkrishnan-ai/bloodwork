@@ -1,0 +1,569 @@
+namespace system_settings
+
+// Settings. On Linux it shows and changes this computer's settings (syspages.blood, sysapi.blood): network,
+// Bluetooth, sound, displays, appearance, date and time, power, users, about.
+// Elsewhere (the web, Android: `live` is false) the platform has no system settings for it, and the app shows its
+// own demo settings: sections of switches, fields and choices; Save keeps them, Revert goes back.
+// Desktop: sections on the left; phone: the sections, and a tap pushes one.
+
+@derive(std.Json)
+pub struct Prefs {
+    name: str = "Ada Lovelace"
+    email: str = "ada@example.org"
+    handle: str = "ada"
+    bio: str = "Writes programs for engines that do not exist yet."
+    /// 0 dark, 1 light, 2 automatic (the system's setting)
+    look: i64 = 2
+    accent: str = "#0a84ff"
+    text_size: f32 = 15.0
+    reduce_motion: bool = false
+    compact: bool = false
+    push: bool = true
+    email_digest: bool = false
+    sounds: bool = true
+    badges: bool = true
+    quiet: bool = true
+    quiet_from: str = "22:00"
+    quiet_to: str = "07:00"
+    analytics: bool = false
+    crash_reports: bool = true
+    location: i64 = 1
+    lang: i64 = 0
+    area: i64 = 0
+    clock24: bool = true
+    week_start: i64 = 0
+    shortcut_search: str = "Ctrl+K"
+    shortcut_new: str = "Ctrl+N"
+}
+
+pub struct Settings {
+    saved: Prefs = Prefs {}
+    cur: Prefs = Prefs {}
+    section: i64 = 0
+    q: str = ""
+    depth: i64 = 0
+    pw_open: bool = false
+    pw_new: str = ""
+    pw_again: str = ""
+    clear_open: bool = false
+    toast: str = ""
+    toast_age: i64 = 0
+    path: str = ""
+    gen: i64 = 0
+    /// Linux: the computer's settings (main sets it); false: the demo settings
+    live: bool = false
+    /// fake mode: files are read under `root`; commands are answered from fake_dir (sysapi.blood)
+    root: str = ""
+    fake_dir: str = ""
+    /// reads are asked again when `round` changes (page switch, after a change, every 6 s)
+    round: i64 = 0
+    ticks: i64 = 0
+    /// local time, seconds since 1970
+    now: i64 = 0
+    sys: Sys = Sys {}
+    acts: Vec<Act> = Vec.new<Act>()
+    next_act: i64 = 0
+    /// what the confirm dialog asks ("" closed)
+    confirm: str = ""
+    join_ssid: str = ""
+    join_pw: str = ""
+    host_new: str = ""
+    zone_new: str = ""
+}
+
+/// The sections of this build: the computer's (Linux) or the demo's.
+pub fn section_count(s: Settings) -> i64 { if s.live { 9 } else { 7 } }
+pub fn section_name(s: Settings, k: i64) -> str { if s.live { SYS_SECTIONS[k.to_u64()].clone() } else { SECTIONS[k.to_u64()].clone() } }
+pub fn section_icon(s: Settings, k: i64) -> str { if s.live { SYS_ICONS[k.to_u64()].clone() } else { ICONS[k.to_u64()].clone() } }
+
+const SECTIONS: [str; 7] = ["Account", "Appearance", "Notifications", "Privacy", "Language & region", "Keyboard", "About"]
+const ICONS: [str; 7] = ["cell:user", "cell:palette", "cell:bell", "cell:lock", "cell:globe", "cell:keyboard", "cell:info"]
+/// The accent choices (Prefs.accent keeps the key): blue (the default), green, orange, red, purple, pink, teal. Each
+/// has a deeper shade for the light theme (white text on it) and a brighter one for the dark theme (near-black text).
+const ACCENTS: [str; 7] = ["#0a84ff", "#30d158", "#ff9f0a", "#ff453a", "#bf5af2", "#ff375f", "#64d2ff"]
+const ACCENTS_LIGHT: [str; 7] = ["#0066cc", "#1a7f37", "#b25000", "#d70015", "#8944ab", "#c2185b", "#0f7b8a"]
+const ACCENTS_DARK: [str; 7] = ["#3b9bff", "#30d158", "#ff9f0a", "#ff6961", "#bf5af2", "#ff6482", "#64d2ff"]
+const LANGS: str = "English\nFrançais\nDeutsch\nEspañol\nItaliano\nதமிழ்\n日本語"
+const REGIONS: str = "United States\nUnited Kingdom\nIndia\nGermany\nFrance\nJapan\nAustralia"
+const LOCATIONS: str = "Never\nWhile using the app\nAlways"
+
+/// Every setting: its section and the words a search finds it by.
+const INDEX: str = "0\tName\tname display\n0\tEmail\temail address mail\n0\tUsername\tusername handle\n0\tAbout you\tbio about\n0\tPassword\tpassword security sign in\n1\tTheme\ttheme dark light automatic appearance\n1\tAccent colour\taccent colour color\n1\tText size\ttext size font\n1\tReduce motion\tmotion animation\n1\tCompact lists\tcompact density\n2\tPush notifications\tpush notifications alerts\n2\tWeekly email\temail digest summary\n2\tSounds\tsounds audio\n2\tBadges\tbadges counts\n2\tQuiet hours\tquiet hours do not disturb\n3\tUsage numbers\tanalytics usage telemetry\n3\tCrash reports\tcrash reports\n3\tLocation\tlocation gps\n3\tClear history\tclear history delete data\n4\tLanguage\tlanguage\n4\tRegion\tregion country\n4\t24-hour clock\tclock time format\n4\tFirst day of the week\tweek start monday sunday\n5\tSearch shortcut\tshortcut keys search\n5\tNew item shortcut\tshortcut keys new\n6\tVersion\tversion about licence"
+
+pub fn changed(a: Prefs, b: Prefs) -> bool { std.json.encode(a) != std.json.encode(b) }
+
+/// Why the account fields cannot be saved ("" when they can).
+pub fn problems(p: Prefs) -> str {
+    if p.name.trim() == "" { return "Your name cannot be empty." }
+    let at = p.email.find("@") ?? p.email.len()
+    if at == 0 || at >= p.email.len() || !p.email[at..p.email.len()].contains(".") || p.email.contains(" ") { return "“${p.email}” is not an email address." }
+    if p.handle.contains(" ") || p.handle.trim() == "" { return "A username has no spaces." }
+    ""
+}
+
+/// How strong a password is: 0 (empty) .. 4.
+pub fn strength(pw: str) -> i64 {
+    if pw == "" { return 0 }
+    let lower = false
+    let upper = false
+    let digit = false
+    let other = false
+    for i in 0..pw.len() {
+        let b = pw.byte(i)
+        if b >= 97u8 && b <= 122u8 { lower = true } else if b >= 65u8 && b <= 90u8 { upper = true } else if b >= 48u8 && b <= 57u8 { digit = true } else { other = true }
+    }
+    let kinds: i64 = (if lower { 1 } else { 0 }) + (if upper { 1 } else { 0 }) + (if digit { 1 } else { 0 }) + (if other { 1 } else { 0 })
+    if pw.len() < 8 { return 1 }
+    if pw.len() >= 12 && kinds >= 3 { return 4 }
+    if kinds >= 3 { return 3 }
+    2
+}
+
+/// The settings a search finds: (section, name) pairs.
+pub fn search(q: str) -> Vec<(i64, str)> {
+    let out = Vec.new<(i64, str)>()
+    let ql = q.trim().lower()
+    if ql == "" { return out }
+    for l in INDEX.split("\n") {
+        let f = l.split("\t")
+        if f.len() < 3 { continue }
+        if f[1].lower().contains(ql) || f[2].contains(ql) { out.push((int(f[0], 0), f[1].clone())) }
+    }
+    out
+}
+
+/// Is the app dark: the setting, or with Automatic the system's (`sys_dark`).
+pub fn dark_of(p: Prefs, sys_dark: bool) -> bool { if p.look == 0 { true } else if p.look == 1 { false } else { sys_dark } }
+
+/// The app's theme from the settings: light or dark (Automatic: as the system), and the accent's shade for it.
+pub fn theme_of(p: Prefs, sys_dark: bool) -> cell.Theme {
+    let dark = dark_of(p, sys_dark)
+    let t = app_theme(dark)
+    let k = accent_index(p.accent)
+    if k > 0 {
+        t.accent = if dark { ACCENTS_DARK[k.to_u64()].clone() } else { ACCENTS_LIGHT[k.to_u64()].clone() }
+        t.on_accent = if dark { "#111113" } else { "#ffffff" }
+    }
+    t
+}
+
+/// The accent choice of a key (0, blue, when it is not one of them).
+pub fn accent_index(key: str) -> i64 {
+    for k in 0..7u64 { if ACCENTS[k] == key { return k.to_i64() } }
+    0
+}
+
+impl cell.App for Settings {
+    fn view(s: Self, mut ui: cell.Ui) {
+        // the system's light or dark, as the host first gave it (kept: the theme below replaces the host's)
+        let sys = ui.memo.lookup("settings.sys_dark") ?? (if ui.theme.dark { "1" } else { "0" })
+        ui.memo.insert("settings.sys_dark", sys.clone())
+        ui.theme = if s.live { sys_theme(s.sys, sys == "1") } else { theme_of(s.cur, sys == "1") }
+        let lk = look_of(ui.theme.dark)
+        if s.live { ask_reads(s, mut ui); ui.every(2000) }
+        else if s.path != "" { ui.save(s.path, std.json.encode(s.saved)) }
+        if s.toast != "" && !s.live { ui.every(1000) }
+        ui.shortcut("save", "mod+s")
+        ui.shortcut("revert", "mod+z")
+        ui.shortcut("escape", "escape")
+        for k in 0..section_count(s) { ui.shortcut("s${k}", "mod+${k + 1}") }
+        let bg = ui.theme.bg.clone()
+        let side = lk.side.clone()
+        let w = ui.w
+        ui.col(cell.Layout { grow: true, bg }) { mut ui =>
+            if w >= 720.0 {
+                ui.row(cell.Layout { grow: true }) { mut ui =>
+                    ui.col(cell.Layout { width: 250.0, bg: side.clone(), pad: 12.0, gap: 4.0 }) { mut ui => nav(s, mut ui, false) }
+                    ui.col(cell.Layout { grow: true }) { mut ui =>
+                        fresh_ids(mut ui, (s.gen % 2) * 1000)
+                        ui.scroll(cell.Layout { gap: 14.0, pad: 24.0 }) { mut ui => if s.live { sys_page(s, mut ui) } else { page(s, mut ui) } }
+                        save_bar(s, mut ui)
+                    }
+                }
+            } else if s.depth == 0 {
+                ui.col(cell.Layout { grow: true, pad: 12.0, gap: 4.0 }) { mut ui => nav(s, mut ui, true) }
+                save_bar(s, mut ui)
+            } else {
+                ui.nav_stack("nav", "Settings\n${section_name(s, s.section)}", 1)
+                fresh_ids(mut ui, (s.gen % 2) * 1000)
+                ui.scroll(cell.Layout { gap: 12.0, pad: 14.0 }) { mut ui => if s.live { sys_page(s, mut ui) } else { page(s, mut ui) } }
+                save_bar(s, mut ui)
+            }
+        }
+        if s.pw_open { ui.dialog("pw", true, "Change password", "Type the new password in the Account page's fields, then press Change.", "Cancel\nChange") }
+        if s.clear_open { ui.dialog("clear", true, "Clear history?", "Recent searches and opened items are removed. This cannot be undone.", "Cancel\nClear") }
+        if s.live {
+            let (title, msg) = confirm_text(s, s.confirm)
+            ui.dialog("confirm", s.confirm != "", title, msg, "Cancel\nOK")
+        }
+        if s.toast != "" { ui.toast(s.toast, true) }
+    }
+
+    fn on(mut s: Self, e: cell.Event) { on_event(mut s, e) }
+}
+
+fn nav(s: Settings, mut ui: cell.Ui, phone: bool) {
+    let lk = look_of(ui.theme.dark)
+    let accent = ui.theme.accent.clone()
+    ui.row(cell.Layout { gap: 10.0, align: "center", pad: 6.0 }) { mut ui =>
+        if s.live {
+            ui.icon("cell:cpu", 32.0)
+            ui.style("color", accent.clone())
+            ui.col(cell.Layout { gap: 1.0 }) { mut ui =>
+                ui.label(s.sys.text("hostname").trim())
+                ui.class("font-semibold")
+                ui.caption(kv(s.sys.text("os"), "NAME"))
+            }
+        } else {
+            ui.avatar(s.cur.name, 40.0)
+            ui.col(cell.Layout { gap: 1.0 }) { mut ui =>
+                ui.label(s.cur.name)
+                ui.class("font-semibold")
+                ui.caption(s.cur.email)
+            }
+        }
+    }
+    ui.search("q", s.q, "Search settings")
+    let found = if s.live { sys_search(s.q) } else { search(s.q) }
+    if s.q.trim() != "" {
+        if found.len() == 0 { ui.caption("No setting matches “${s.q}”.") }
+        for k in 0..found.len() {
+            let (sec, name) = found[k].clone()
+            ui.tap_row("f${k}", cell.Layout { gap: 10.0, pad: 9.0, radius: 8.0, align: "center", cls: "hover:bg-[${lk.hover}]" }) { mut ui =>
+                ui.icon(section_icon(s, sec), 16.0)
+                ui.col(cell.Layout { gap: 1.0 }) { mut ui =>
+                    ui.label(name)
+                    ui.caption(section_name(s, sec))
+                }
+            }
+        }
+        return
+    }
+    for k in 0..section_count(s) {
+        let on = !phone && k == s.section
+        ui.tap_row("s${k}", cell.Layout { gap: 12.0, pad: 10.0, radius: 8.0, align: "center", bg: if on { lk.sel.clone() } else { "" }, cls: "hover:bg-[${lk.hover}]" }) { mut ui =>
+            ui.icon(section_icon(s, k), 18.0)
+            if on { ui.style("color", accent.clone()) }
+            ui.label(section_name(s, k))
+            if phone { ui.spacer(); ui.icon("cell:chevron-right", 16.0) }
+        }
+    }
+}
+
+fn group(mut ui: cell.Ui, title: str, card: str, body: |mut cell.Ui| -> ()) {
+    section(mut ui, title)
+    ui.col(cell.Layout { gap: 12.0, pad: 16.0, radius: 14.0, bg: card.clone() }, body)
+}
+
+/// A setting's row: its name and a line under it, the control on the right.
+fn row(mut ui: cell.Ui, name: str, help: str, control: |mut cell.Ui| -> ()) {
+    ui.row(cell.Layout { gap: 12.0, align: "center" }) { mut ui =>
+        ui.col(cell.Layout { gap: 2.0, grow: true }) { mut ui =>
+            ui.label(name)
+            if help != "" { ui.caption(help) }
+        }
+        control(mut ui)
+    }
+}
+
+fn page(s: Settings, mut ui: cell.Ui) {
+    let p = s.cur
+    let card = look_of(ui.theme.dark).card
+    let accent = ui.theme.accent.clone()
+    if ui.w >= 720.0 {
+        ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+            ui.icon(ICONS[s.section.to_u64()], 24.0)
+            ui.style("color", accent.clone())
+            ui.title(SECTIONS[s.section.to_u64()])
+        }
+    }
+    ui.alert("info", "This platform has no system settings", "These are the app's own settings. On Linux, Settings shows and changes the computer's settings.")
+    if s.section == 0 {
+        group(mut ui, "Profile", card.clone(), { mut ui =>
+            ui.row(cell.Layout { gap: 14.0, align: "center" }) { mut ui =>
+                ui.avatar(p.name, 64.0)
+                ui.col(cell.Layout { gap: 2.0 }) { mut ui =>
+                    ui.label(p.name)
+                    ui.class("text-lg font-bold")
+                    ui.caption("@${p.handle}")
+                }
+            }
+            ui.caption("Name")
+            ui.text_box("name", p.name, "Your name")
+            ui.caption("Email")
+            ui.text_box("email", p.email, "you@example.org")
+            ui.caption("Username")
+            ui.text_box("handle", p.handle, "username")
+            ui.caption("About you")
+            ui.text_area("bio", p.bio, "A line or two", 70.0)
+            let why = problems(p)
+            if why != "" { ui.alert("warning", "Check this", why) }
+        })
+        group(mut ui, "Password", card.clone(), { mut ui =>
+            ui.password("pw_new", s.pw_new, "New password")
+            ui.password("pw_again", s.pw_again, "The same again")
+            let st = strength(s.pw_new)
+            ui.progress(st.to_f32() / 4.0)
+            ui.caption(if st == 0 { "At least 8 characters; mix letters, digits and signs." } else if st == 1 { "Too short" } else if st == 2 { "Fair: add capitals, digits or signs" } else if st == 3 { "Good" } else { "Strong" })
+            ui.row(cell.Layout { gap: 8.0 }) { mut ui =>
+                ui.spacer()
+                ui.primary("pw_change", "Change password")
+            }
+        })
+    } else if s.section == 1 {
+        group(mut ui, "Theme", card.clone(), { mut ui =>
+            ui.segmented("look", "Automatic\nLight\nDark", 2 - p.look)
+            ui.caption("Automatic follows the system's light or dark setting.")
+        })
+        group(mut ui, "Accent colour", card.clone(), { mut ui =>
+            ui.row(cell.Layout { gap: 10.0 }) { mut ui =>
+                for k in 0..7u64 {
+                    // a swatch: the colour itself, with a ring and a tick on the chosen one
+                    let on = k.to_i64() == accent_index(p.accent)
+                    let dark = ui.theme.dark
+                    let swatch = if dark { ACCENTS_DARK[k].clone() } else { ACCENTS_LIGHT[k].clone() }
+                    let ring = if dark { "#f5f5f7" } else { "#1d1d1f" }
+                    ui.tap_row("acc${k}", cell.Layout { width: 34.0, height: 34.0, radius: 17.0, bg: swatch, align: "center", justify: "center",
+                                                      cls: if on { "border-2 border-[${ring}]" } else { "" } }) { mut ui =>
+                        if on { ui.icon("cell:check", 16.0); ui.style("color", if dark { "#111113" } else { "#ffffff" }) }
+                    }
+                }
+            }
+            ui.row(cell.Layout { gap: 8.0, align: "center" }) { mut ui =>
+                ui.primary("demo", "A button")
+                ui.switch("demo2", "A switch", true)
+                ui.progress(0.6)
+            }
+        })
+        group(mut ui, "Text and motion", card.clone(), { mut ui =>
+            row(mut ui, "Text size", "${p.text_size.to_i64()} points", { mut ui =>
+                ui.col(cell.Layout { width: 220.0 }) { mut ui => ui.slider("text_size", p.text_size, 11.0, 22.0) }
+            })
+            ui.label("The quick brown fox jumps over the lazy dog.")
+            ui.style("fontSize", "${p.text_size}")
+            ui.divider()
+            row(mut ui, "Reduce motion", "Fewer animations and no parallax", { mut ui => ui.switch("reduce_motion", "", p.reduce_motion) })
+            row(mut ui, "Compact lists", "Smaller rows, more on the screen", { mut ui => ui.switch("compact", "", p.compact) })
+        })
+    } else if s.section == 2 {
+        group(mut ui, "Alerts", card.clone(), { mut ui =>
+            row(mut ui, "Push notifications", "On this device", { mut ui => ui.switch("push", "", p.push) })
+            row(mut ui, "Weekly email", "A summary every Monday", { mut ui => ui.switch("email_digest", "", p.email_digest) })
+            row(mut ui, "Sounds", "", { mut ui => ui.switch("sounds", "", p.sounds) })
+            row(mut ui, "Badges", "Counts on the app's icon", { mut ui => ui.switch("badges", "", p.badges) })
+        })
+        group(mut ui, "Quiet hours", card.clone(), { mut ui =>
+            row(mut ui, "Quiet hours", "No sounds or banners at night", { mut ui => ui.switch("quiet", "", p.quiet) })
+            if p.quiet {
+                ui.row(cell.Layout { gap: 10.0, align: "center" }) { mut ui =>
+                    ui.caption("From")
+                    ui.time_field("quiet_from", p.quiet_from)
+                    ui.caption("to")
+                    ui.time_field("quiet_to", p.quiet_to)
+                }
+            }
+        })
+    } else if s.section == 3 {
+        group(mut ui, "Data", card.clone(), { mut ui =>
+            row(mut ui, "Usage numbers", "Share anonymous numbers about how the app is used", { mut ui => ui.switch("analytics", "", p.analytics) })
+            row(mut ui, "Crash reports", "Send a report when the app stops unexpectedly", { mut ui => ui.switch("crash_reports", "", p.crash_reports) })
+        })
+        group(mut ui, "Location", card.clone(), { mut ui =>
+            ui.radio("loc0", "Never", p.location == 0)
+            ui.radio("loc1", "While using the app", p.location == 1)
+            ui.radio("loc2", "Always", p.location == 2)
+        })
+        group(mut ui, "History", card.clone(), { mut ui =>
+            row(mut ui, "Clear history", "Recent searches and opened items", { mut ui => ui.button("clear", "Clear…") })
+        })
+    } else if s.section == 4 {
+        group(mut ui, "Language", card.clone(), { mut ui =>
+            ui.select("lang", LANGS, p.lang)
+            ui.caption("The app's words; dates and numbers follow the region.")
+        })
+        group(mut ui, "Region", card.clone(), { mut ui =>
+            ui.select("area", REGIONS, p.area)
+            row(mut ui, "24-hour clock", if p.clock24 { "17:30" } else { "5:30 PM" }, { mut ui => ui.switch("clock24", "", p.clock24) })
+            row(mut ui, "First day of the week", "", { mut ui => ui.segmented("week_start", "Monday\nSunday", p.week_start) })
+        })
+    } else if s.section == 5 {
+        group(mut ui, "Shortcuts", card.clone(), { mut ui =>
+            row(mut ui, "Search", "Press the field, then the keys", { mut ui => ui.col(cell.Layout { width: 180.0 }) { mut ui => ui.shortcut_input("shortcut_search", p.shortcut_search, "Press keys") } })
+            row(mut ui, "New item", "", { mut ui => ui.col(cell.Layout { width: 180.0 }) { mut ui => ui.shortcut_input("shortcut_new", p.shortcut_new, "Press keys") } })
+        })
+        group(mut ui, "In this app", card.clone(), { mut ui =>
+            for k in ["Save\tCtrl\tS", "Revert\tCtrl\tZ", "Go to a section\tCtrl\t1–7", "Close a dialog\t\tEsc"] {
+                let f = k.split("\t")
+                ui.row(cell.Layout { gap: 6.0, align: "center" }) { mut ui =>
+                    ui.label(f[0])
+                    ui.spacer()
+                    if f[1] != "" { ui.kbd(f[1]) }
+                    ui.kbd(f[2])
+                }
+            }
+        })
+    } else {
+        group(mut ui, "Settings", card.clone(), { mut ui =>
+            ui.row(cell.Layout { gap: 12.0, align: "center" }) { mut ui =>
+                ui.icon("cell:gear", 40.0)
+                ui.style("color", accent.clone())
+                ui.col(cell.Layout { gap: 2.0 }) { mut ui =>
+                    ui.label("Settings 1.0")
+                    ui.class("font-bold")
+                    ui.caption("A Bloodcell app, written in Blood")
+                }
+            }
+            ui.caption(if s.path == "" { "Settings are kept while the app runs (this build has no files)." } else { "Saved in ${s.path}" })
+            ui.caption("MIT licence. The same code runs on Linux, Android and the web.")
+        })
+    }
+}
+
+fn save_bar(s: Settings, mut ui: cell.Ui) {
+    if s.live || !changed(s.cur, s.saved) { return }
+    let why = problems(s.cur)
+    let side = look_of(ui.theme.dark).side
+    ui.row(cell.Layout { gap: 10.0, pad: 12.0, align: "center", bg: side }) { mut ui =>
+        ui.icon("cell:info", 18.0)
+        ui.label(if why != "" { why } else { "You have changes that are not saved." })
+        ui.spacer()
+        ui.button("revert", "Revert")
+        ui.primary("save", "Save")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- events
+
+fn say(mut s: Settings, t: str) { s.toast = t.clone(); s.toast_age = 0 }
+
+fn on_event(mut s: Settings, e: cell.Event) {
+    if e.ticked() { s.toast_age = s.toast_age + 1; if s.toast_age > 2 { s.toast = "" } }
+    for k in 0i64..section_count(s) { if e.pressed("s${k}") { s.section = k; s.depth = 1; s.gen = s.gen + 1; s.round = s.round + 1 } }
+    if e.chosen("nav") { s.depth = 0; s.gen = s.gen + 1 }
+    if e.changed("q") { s.q = e.text.clone() }
+    let found = if s.live { sys_search(s.q) } else { search(s.q) }
+    for k in 0..found.len() {
+        if e.pressed("f${k}") { let (sec, _n) = found[k].clone(); s.section = sec; s.q = ""; s.depth = 1; s.gen = s.gen + 1; s.round = s.round + 1 }
+    }
+    if e.pressed("escape") { s.confirm = "" }
+    if s.live { on_sys(mut s, e); return }
+    if e.ticked() { return }
+    if e.changed("name") { s.cur.name = e.text.clone() }
+    if e.changed("email") { s.cur.email = e.text.trim().clone() }
+    if e.changed("handle") { s.cur.handle = e.text.clone() }
+    if e.changed("bio") { s.cur.bio = e.text.clone() }
+    if e.changed("pw_new") { s.pw_new = e.text.clone() }
+    if e.changed("pw_again") { s.pw_again = e.text.clone() }
+    if e.pressed("pw_change") {
+        if strength(s.pw_new) < 2 { say(mut s, "Choose a longer password (8 characters or more)") }
+        else if s.pw_new != s.pw_again { say(mut s, "The two passwords are not the same") }
+        else { s.pw_open = true }
+    }
+    if e.chosen("pw") { s.pw_open = false; if e.index == 1 { s.pw_new = ""; s.pw_again = ""; say(mut s, "Password changed") } }
+    if e.chosen("look") { s.cur.look = 2 - e.index }
+    for k in 0..7u64 { if e.pressed("acc${k}") { s.cur.accent = ACCENTS[k].clone() } }
+    if e.changed("text_size") { s.cur.text_size = numf(e.text, 15.0).to_f32() }
+    if e.pressed("reduce_motion") { s.cur.reduce_motion = !s.cur.reduce_motion }
+    if e.pressed("compact") { s.cur.compact = !s.cur.compact }
+    if e.pressed("push") { s.cur.push = !s.cur.push }
+    if e.pressed("email_digest") { s.cur.email_digest = !s.cur.email_digest }
+    if e.pressed("sounds") { s.cur.sounds = !s.cur.sounds }
+    if e.pressed("badges") { s.cur.badges = !s.cur.badges }
+    if e.pressed("quiet") { s.cur.quiet = !s.cur.quiet }
+    if e.changed("quiet_from") { s.cur.quiet_from = e.text.clone() }
+    if e.changed("quiet_to") { s.cur.quiet_to = e.text.clone() }
+    if e.pressed("analytics") { s.cur.analytics = !s.cur.analytics }
+    if e.pressed("crash_reports") { s.cur.crash_reports = !s.cur.crash_reports }
+    for k in 0i64..3 { if e.pressed("loc${k}") { s.cur.location = k } }
+    if e.pressed("clear") { s.clear_open = true }
+    if e.chosen("clear") { s.clear_open = false; if e.index == 1 { say(mut s, "History cleared") } }
+    if e.chosen("lang") { s.cur.lang = e.index }
+    if e.chosen("area") { s.cur.area = e.index }
+    if e.pressed("clock24") { s.cur.clock24 = !s.cur.clock24 }
+    if e.chosen("week_start") { s.cur.week_start = e.index }
+    if e.changed("shortcut_search") { s.cur.shortcut_search = e.text.clone() }
+    if e.changed("shortcut_new") { s.cur.shortcut_new = e.text.clone() }
+    if e.pressed("revert") {
+        if changed(s.cur, s.saved) { s.cur = s.saved.clone(); say(mut s, "Changes undone"); s.gen = s.gen + 1 }
+    }
+    if e.pressed("save") {
+        let why = problems(s.cur)
+        if why != "" { say(mut s, why) }
+        else if changed(s.cur, s.saved) { s.saved = s.cur.clone(); say(mut s, "Settings saved") }
+        else { say(mut s, "Nothing to save") }
+    }
+    if e.pressed("escape") { s.pw_open = false; s.clear_open = false; s.q = "" }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+    provide { std.sys.SystemFs } {
+        provide { ui.WindowHost } {
+            let base = try { std.os.env("BLOODCELL_DATA")? } catch { _ => "" }
+            let home = try { std.os.env("HOME")? } catch { _ => "/tmp" }
+            let xdg = try { std.os.env("XDG_CONFIG_HOME")? } catch { _ => "${home}/.config" }
+            let path = if base != "" { "${base}/settings/settings.json" } else { "${xdg}/bloodcell/settings.json" }
+            // CELL_SETTINGS_FAKE=<dir>: fake mode (sysapi.blood): nothing on this computer is read by tools or changed
+            let fake = try { std.os.env("CELL_SETTINGS_FAKE")? } catch { _ => "" }
+            let s = Settings { path: path.clone(), live: true, fake_dir: fake.clone(), root: if fake != "" { "${fake}/root" } else { "" } }
+            // CELL_SETTINGS_PAGE=<0..8> opens a page (screenshots)
+            let pg = int(try { std.os.env("CELL_SETTINGS_PAGE")? } catch { _ => "0" }, 0)
+            if pg > 0 && pg < 9 { s.section = pg; s.depth = 1 }
+            let text = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+            if text != "" { s.saved = std.json.decode<Prefs>(text) ?? Prefs {}; s.cur = s.saved.clone() }
+            // BLOODCELL_SIZE=WxH opens the window at another size (a phone-width check: 400x820)
+            let size = (try { std.os.env("BLOODCELL_SIZE")? } catch { _ => "" }).split("x")
+            let ww = if size.len() == 2 { (std.num.parse_f64(size[0]) ?? 1080.0).to_f32() } else { 1080.0 }
+            let wh = if size.len() == 2 { (std.num.parse_f64(size[1]) ?? 760.0).to_f32() } else { 760.0 }
+            let t = std.sys.Clock.wall()
+            let now = t.ns / 1000000000 + (try { std.sys.Clock.zone_offset(t)? } catch { _ => 0 })
+            // the commands run through std.sys.Process: the machine's (std.sys.Host), or SettingsFake's files
+            let theme = cell.Theme.system()
+            if fake != "" { provide { SettingsFake(move fake.clone()) } { cell.run_sys("Settings", ww, wh, theme, s, now) } }
+            else { cell.run_sys("Settings", ww, wh, theme, s, now) }
+        }
+    }
+    }
+}
+
+test "the account is checked before it is saved" {
+    assert problems(Prefs {}) == ""
+    assert problems(Prefs { email: "ada" }) != "" && problems(Prefs { email: "ada@home" }) != "" && problems(Prefs { email: "@x.org" }) != ""
+    assert problems(Prefs { name: "  " }) == "Your name cannot be empty."
+    assert problems(Prefs { handle: "a b" }) == "A username has no spaces."
+}
+
+test "passwords: strength" {
+    assert strength("") == 0 && strength("abc") == 1 && strength("abcdefgh") == 2 && strength("abcdefG1") == 3 && strength("abcdefG1!xyz") == 4
+}
+
+test "the theme: automatic follows the system; blue is the default accent, red one of the choices" {
+    let p = Prefs {}
+    assert p.look == 2 && accent_index(p.accent) == 0
+    assert !theme_of(p, false).dark && theme_of(p, true).dark
+    assert theme_of(p, false).accent == "#0066cc" && theme_of(p, true).accent == "#3b9bff"
+    assert theme_of(Prefs { look: 1 }, true).dark == false && theme_of(Prefs { look: 0 }, false).dark
+    assert theme_of(Prefs { accent: "#ff453a", look: 1 }, false).accent == "#d70015"
+}
+
+test "search finds settings in every section" {
+    let r = search("email")
+    assert r.len() == 2
+    let (sec, name) = r[1].clone()
+    assert sec == 2 && name == "Weekly email"
+    assert search("").len() == 0 && search("zzz").len() == 0
+}
+
+test "changes, save and revert" {
+    let s = Settings {}
+    on_event(mut s, cell.Event { kind: "press", key: "push" })
+    assert changed(s.cur, s.saved)
+    on_event(mut s, cell.Event { kind: "press", key: "revert" })
+    assert !changed(s.cur, s.saved) && s.toast == "Changes undone"
+    on_event(mut s, cell.Event { kind: "change", key: "email", text: "nope" })
+    on_event(mut s, cell.Event { kind: "press", key: "save" })
+    assert changed(s.cur, s.saved) && s.toast.contains("not an email")
+    on_event(mut s, cell.Event { kind: "change", key: "email", text: "ada@lovelace.dev" })
+    on_event(mut s, cell.Event { kind: "press", key: "save" })
+    assert !changed(s.cur, s.saved) && s.saved.email == "ada@lovelace.dev" && s.toast == "Settings saved"
+}

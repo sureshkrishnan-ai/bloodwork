@@ -1,0 +1,21 @@
+namespace tui_installer
+
+/// `tui_installer` opens the form in the terminal; `tui_installer --dump [WxH] [keys]` prints it as text after the keys
+/// (names, comma separated) instead.
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        let a = std.os.args()
+        if a.len() > 0 && a[0] == "--dump" {
+            let size: Vec<str> = if a.len() > 1 { a[1].split("x") } else { ["100", "30"] }
+            let w = std.num.parse_u64(size[0]) ?? 100
+            let h = std.num.parse_u64(if size.len() > 1 { size[1].clone() } else { "30" }) ?? 30
+            let keys = if a.len() > 2 { a[2].clone() } else { "" }
+            std.sys.Stdio.write_out(main_form_dump(w, h, keys, std.sys.Clock.wall().ns.to_u64())) ?? ()
+            0
+        } else {
+            let ok = try { main_form_run()?; true } catch { std.sys.IoError { .. } => false }
+            if !ok { std.sys.Stdio.eprintln("terminal I/O failed") }
+            if ok { 0 } else { 1 }
+        }
+    }
+}

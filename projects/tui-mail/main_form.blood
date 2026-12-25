@@ -1,0 +1,225 @@
+namespace tui_mail
+
+/// One message (a mock mailbox: nothing leaves the program).
+pub struct Msg {
+    folder: str
+    from: str
+    subject: str
+    date: str
+    body: str
+    unread: bool = true
+    starred: bool = false
+}
+
+/// Your own data for MainForm: the form keeps it in `frmMain.data`.
+pub struct MainFormData {
+    mail: Vec<Msg> = []
+    folder: str = "Inbox"
+    shown: Vec<u64> = []
+    filter: str = ""
+    arrived: u64 = 0
+}
+
+priv fn msg(folder: str, from: str, subject: str, date: str, body: str, unread: bool) -> Msg {
+    Msg { folder: folder.clone(), from: from.clone(), subject: subject.clone(), date: date.clone(), body: body.clone(), unread }
+}
+
+/// MainForm.on_create: a few messages to look at
+fn form_create(mut frmMain: MainForm) {
+    let m: Vec<Msg> = []
+    m.push(msg("Inbox", "Ada Lovelace", "Notes on the engine", "09:12", "# Notes on the engine\n\nHi!\n\nI went through the **Bernoulli** example again; the loop is right now.\n\n- the cards are punched\n- the mill is oiled\n\n> Could you look at step 7?\n\nAda", true))
+    m.push(msg("Inbox", "Linus", "Patch review: tty fixes", "08:40", "The raw-mode patch looks fine.\n\nOne thing: restore the terminal on *every* way out, also after a failed read (`defer` does it).\n\nLinus", true))
+    m.push(msg("Inbox", "Grace Hopper", "Compiler talk slides", "Mon", "Slides attached. Remember: **a nanosecond is 30 cm**.\n\nGrace", false))
+    m.push(msg("Inbox", "Alan Turing", "Re: the halting problem", "Sun", "Short answer: no.\n\nLong answer: see the attached paper.", false))
+    m.push(msg("Inbox", "Karen", "Lunch on Friday?", "Sat", "Pizza place at 12:30?", false))
+    m.push(msg("blood-dev", "Blood CI", "[blood] nightly: 2 tests failed", "Sat", "## Failed\n\n- `std.time` leap day\n- `pkg/ui` relayout\n\nSee the log for details.", true))
+    m.push(msg("bloodcell", "Bloodcell bot", "Release 0.2 notes", "Fri", "# Bloodcell 0.2\n\n- **TUI**: terminal forms on batatui\n- Bloodwork designs them on a character grid", false))
+    m.push(msg("Sent", "me", "Re: Lunch on Friday?", "Sat", "Yes, see you there.", false))
+    m.push(msg("Drafts", "me", "Ideas for the gallery", "Thu", "- a clock\n- a QR code", false))
+    frmMain.data.mail = move m
+    frmMain.data.mail[2].starred = true
+    show_folder(mut frmMain)
+}
+
+/// Fills the message list with the folder's messages (that contain the search text).
+fn show_folder(mut frmMain: MainForm) {
+    let rows: Vec<str> = []
+    let shown: Vec<u64> = []
+    let f = frmMain.data.folder.clone()
+    let q = celltui.lower(frmMain.data.filter)
+    let unread: u64 = 0
+    for k in 0..frmMain.data.mail.len() {
+        let m = frmMain.data.mail[k]
+        let inside = if f == "Starred" { m.starred && m.folder != "Trash" } else { m.folder == f }
+        if !inside { continue }
+        if !q.is_empty() && !celltui.lower(m.subject).contains(q) && !celltui.lower(m.body).contains(q) && !celltui.lower(m.from).contains(q) { continue }
+        let flags = ""
+        if m.unread { flags.push("u") }
+        if m.starred { flags.push("s") }
+        rows.push("${m.from}|${m.subject}|${m.date}|$flags")
+        shown.push(k)
+        if m.unread { unread += 1 }
+    }
+    let n = rows.len()
+    frmMain.ui.set_items("msgs", rows)
+    frmMain.data.shown = move shown
+    let title = if q.is_empty() { f.clone() } else { "$f: \"$q\"" }
+    frmMain.ui.set_text("msgs", title)
+    frmMain.ui.set_text("status", "$f|$n messages, $unread unread|synced")
+    frmMain.ui.set_index("msgs", if n > 0 { 0 } else { -1 })
+    show_body(mut frmMain)
+}
+
+/// The selected message (its index in data.mail), or none.
+fn current(frmMain: MainForm) -> Option<u64> {
+    let i = frmMain.ui.index("msgs")
+    if i < 0 || i.to_u64() >= frmMain.data.shown.len() { return .None }
+    .Some(frmMain.data.shown[i.to_u64()])
+}
+
+fn show_body(mut frmMain: MainForm) {
+    let .Some(k) = current(frmMain) else { frmMain.ui.set_text("mdBody", ""); return }
+    let from = frmMain.data.mail[k].from.clone()
+    let subject = frmMain.data.mail[k].subject.clone()
+    let date = frmMain.data.mail[k].date.clone()
+    let body = frmMain.data.mail[k].body.clone()
+    frmMain.ui.set_text("mdBody", "**From:** $from   **Date:** $date\n**Subject:** $subject\n\n$body")
+    frmMain.ui.set_text2("mdBody", subject)
+    if frmMain.data.mail[k].unread {
+        frmMain.data.mail[k].unread = false
+        let i = frmMain.ui.index("msgs")
+        let starred = frmMain.data.mail[k].starred
+        let rows = frmMain.ui.items("msgs")
+        let fl = if starred { "s" } else { "" }
+        rows[i.to_u64()] = "$from|$subject|$date|$fl"
+        frmMain.ui.set_items("msgs", rows)
+        frmMain.ui.set_index("msgs", i)
+    }
+}
+
+/// msgs.on_select
+fn msgs_select(mut frmMain: MainForm) {
+    show_body(mut frmMain)
+}
+
+/// msgs.on_open: Enter on a message: move to its text
+fn msgs_open(mut frmMain: MainForm, arg: str) {
+    frmMain.ui.set_focus("mdBody")
+}
+
+/// tvFolders.on_select
+fn tvFolders_select(mut frmMain: MainForm) {
+    frmMain.data.folder = frmMain.ui.item("tvFolders")
+    frmMain.data.filter = ""
+    if frmMain.data.folder == "Lists" { return }
+    show_folder(mut frmMain)
+}
+
+/// menu.on_item (and the popup menu)
+fn menu_item(mut frmMain: MainForm, arg: str) {
+    let cmd = match arg {
+        "New message" => "compose", "Reply" => "reply", "Star" => "star", "Archive" => "archive", "Delete" => "delete",
+        "Quit" => "quit", "Search…" => "search", "Clear search" => "clear", "Commands" => "commands",
+        "Keys" => "keys", "About" => "about", _ => ""
+    }
+    do_command(mut frmMain, cmd)
+}
+
+/// sc.on_item, cmd.on_item: one place for every command
+fn do_command(mut frmMain: MainForm, arg: str) {
+    match arg {
+        "compose" => compose(mut frmMain, "", "")
+        "reply" => {
+            if current(frmMain) is .Some(k) {
+                let to = frmMain.data.mail[k].from.clone()
+                let subj = "Re: ${frmMain.data.mail[k].subject}"
+                compose(mut frmMain, to, subj)
+            }
+        }
+        "star" => {
+            if current(frmMain) is .Some(k) {
+                frmMain.data.mail[k].starred = !frmMain.data.mail[k].starred
+                let i = frmMain.ui.index("msgs")
+                show_folder(mut frmMain)
+                frmMain.ui.set_index("msgs", i)
+                show_body(mut frmMain)
+            }
+        }
+        "archive" => move_to(mut frmMain, "Archive")
+        "delete" => { if current(frmMain).is_some() { frmMain.ui.show("dlgDelete") } }
+        "search" => frmMain.ui.show("dlgSearch")
+        "clear" => { frmMain.data.filter = ""; show_folder(mut frmMain) }
+        "sync" => frmMain.ui.toast("Synced: no new mail")
+        "commands" => frmMain.ui.show("cmd")
+        "keys" => frmMain.ui.toast("c compose · r reply · s star · a archive · d delete · / search · q quit")
+        "about" => frmMain.ui.toast("A mock mail client made with Bloodwork (Bloodcell TUI, batatui)")
+        "quit" => frmMain.close()
+        _ => {}
+    }
+}
+
+fn move_to(mut frmMain: MainForm, folder: str) {
+    let .Some(k) = current(frmMain) else { return }
+    frmMain.data.mail[k].folder = folder.clone()
+    frmMain.ui.toast("Moved to $folder")
+    show_folder(mut frmMain)
+}
+
+/// dlgDelete.on_close
+fn dlgDelete_close(mut frmMain: MainForm, arg: str) {
+    if arg == "ok" { move_to(mut frmMain, "Trash") }
+}
+
+/// dlgSearch.on_close
+fn dlgSearch_close(mut frmMain: MainForm, arg: str) {
+    if arg != "ok" { return }
+    frmMain.data.filter = frmMain.ui.text("dlgSearch")
+    show_folder(mut frmMain)
+}
+
+fn compose(mut frmMain: MainForm, to: str, subject: str) {
+    frmMain.ui.set_text("edtTo", to)
+    frmMain.ui.set_text("edtSubj", subject)
+    frmMain.ui.set_text("mmoBody", "")
+    frmMain.ui.set_visible("pnlCompose", true)
+    frmMain.ui.set_visible("msgs", false)
+    frmMain.ui.set_visible("mdBody", false)
+    frmMain.ui.set_focus(if to.is_empty() { "edtTo" } else { "mmoBody" })
+}
+
+fn close_compose(mut frmMain: MainForm) {
+    frmMain.ui.set_visible("pnlCompose", false)
+    frmMain.ui.set_visible("msgs", true)
+    frmMain.ui.set_visible("mdBody", true)
+    frmMain.ui.set_focus("msgs")
+}
+
+/// btnSend.on_click
+fn btnSend_click(mut frmMain: MainForm) {
+    let to = frmMain.ui.text("edtTo")
+    if to.is_empty() { frmMain.ui.toast("Who is it for? (To)"); frmMain.ui.set_focus("edtTo"); return }
+    let subj = frmMain.ui.text("edtSubj")
+    let body = frmMain.ui.text("mmoBody")
+    frmMain.data.mail.push(Msg { folder: "Sent", from: "me", subject: subj, date: "now", body, unread: false })
+    close_compose(mut frmMain)
+    frmMain.ui.toast("Sent to $to")
+    show_folder(mut frmMain)
+}
+
+/// btnDiscard.on_click
+fn btnDiscard_click(mut frmMain: MainForm) {
+    close_compose(mut frmMain)
+}
+
+/// tmrMail.on_timer: now and then a new message arrives
+fn tmrMail_timer(mut frmMain: MainForm) {
+    frmMain.data.arrived += 1
+    let n = frmMain.data.arrived
+    frmMain.data.mail.push(msg("Inbox", "Blood CI", "[blood] build $n passed", "now", "All **41** tests passed.", true))
+    frmMain.ui.toast("New mail from Blood CI")
+    if frmMain.data.folder == "Inbox" && !frmMain.ui.visible("pnlCompose") {
+        let i = frmMain.ui.index("msgs")
+        show_folder(mut frmMain)
+        frmMain.ui.set_index("msgs", i)
+    }
+}

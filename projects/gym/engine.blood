@@ -1,0 +1,569 @@
+namespace gym
+
+// The training engine: units, the progression rules (what the next session asks of each exercise, and why),
+// estimated 1RM, personal records, plates, and the numbers the Progress tab shows. Weights are kept in kg; lb is
+// only how they are shown and entered. Rules follow Rusty Gym's engine (linear, Greyskull LP, double progression,
+// add time, manual; misses never add load; three misses at one load deload 10 %; bodyweight exercises progress
+// in reps).
+
+pub const KG_PER_LB: f64 = 0.45359237
+
+/// kg in the unit shown.
+pub fn to_unit(kg: f64, unit: str) -> f64 { if unit == "lb" { kg / KG_PER_LB } else { kg } }
+
+/// A value in the unit shown, as kg.
+pub fn from_unit(v: f64, unit: str) -> f64 { if unit == "lb" { v * KG_PER_LB } else { v } }
+
+/// The plate step of a unit, in that unit (2.5 kg, 5 lb).
+pub fn unit_step(unit: str) -> f64 { if unit == "lb" { 5.0 } else { 2.5 } }
+
+/// `v` rounded to a multiple of `step` (ties to even).
+pub fn round_to(v: f64, step: f64) -> f64 {
+    if step <= 0.0 { return v }
+    std.f64.round_ties_even(v / step) * step
+}
+
+/// A load in kg rounded to what the plates of the unit make.
+pub fn round_load(kg: f64, unit: str) -> f64 { from_unit(round_to(to_unit(kg, unit), unit_step(unit)), unit) }
+
+/// A number without trailing zeros (at most two decimals): 60, 62.5, 1.25.
+pub fn nfmt(v: f64) -> str {
+    let r = std.f64.round_ties_even(v * 100.0) / 100.0
+    if r == std.f64.floor(r) { return "${r.to_i64()}" }
+    let s = std.text.fmt_f64_fixed(r, 2)
+    if s.ends_with("0") { s[0..s.len() - 1].clone() } else { s }
+}
+
+/// A weight in the unit: "62.5 kg", "135 lb".
+pub fn wt(kg: f64, unit: str) -> str { "${nfmt(round_to(to_unit(kg, unit), 0.05))} ${unit}" }
+
+/// "1:05", "12:30", "1:02:03".
+pub fn clock_text(secs: i64) -> str {
+    let s = if secs < 0 { 0 } else { secs }
+    let h = s / 3600
+    let m = (s % 3600) / 60
+    let r = s % 60
+    let rr = if r < 10 { "0${r}" } else { "${r}" }
+    if h > 0 { return "${h}:${if m < 10 { "0${m}" } else { "${m}" }}:${rr}" }
+    "${m}:${rr}"
+}
+
+/// "52 min", "1 h 5 min".
+pub fn duration_text(secs: i64) -> str {
+    let m = (secs + 30) / 60
+    if m >= 60 { return "${m / 60} h ${m % 60} min" }
+    "${m} min"
+}
+
+/// Tonnage as "4.2 t" or "860 kg" (lb: "9.3k lb").
+pub fn volume_text(kg: f64, unit: str) -> str {
+    if unit == "lb" {
+        let lb = kg / KG_PER_LB
+        if lb >= 10000.0 { return "${nfmt(std.f64.round(lb / 100.0) / 10.0)}k lb" }
+        return "${nfmt(std.f64.round(lb))} lb"
+    }
+    if kg >= 1000.0 { return "${nfmt(std.f64.round(kg / 100.0) / 10.0)} t" }
+    "${nfmt(std.f64.round(kg))} kg"
+}
+
+// ---------------------------------------------------------------------------------------------- estimated 1RM
+
+pub const MAX_1RM_REPS: i64 = 12
+
+/// Estimated one-rep max of a set: Epley, Brzycki below 6 reps (where Epley overshoots); 0 above 12 reps or
+/// without a load.
+pub fn e1rm(kg: f64, reps: i64) -> f64 {
+    if kg <= 0.0 || reps < 1 || reps > MAX_1RM_REPS { return 0.0 }
+    let r = reps.to_f64()
+    if reps == 1 { return kg }
+    if reps < 6 { return kg * 36.0 / (37.0 - r) }
+    kg * (1.0 + r / 30.0)
+}
+
+/// The load for `reps` reps given a 1RM (the inverse of e1rm).
+pub fn load_for(one_rm: f64, reps: i64) -> f64 {
+    let r = reps.to_f64()
+    if reps <= 1 { return one_rm }
+    if reps < 6 { return one_rm * (37.0 - r) / 36.0 }
+    one_rm / (1.0 + r / 30.0)
+}
+
+/// The best e1RM of some sets (0 none).
+pub fn best_e1rm(sets: Vec<SetRow>) -> f64 {
+    let best = 0.0
+    for s in sets { if s.done { let v = e1rm(s.kg, s.reps); if v > best { best = v } } }
+    best
+}
+
+// ---------------------------------------------------------------------------------------------- progression
+
+/// What the next session asks of one exercise, and why.
+pub struct Target {
+    kg: f64 = 0.0
+    reps: Vec<i64> = Vec.new<i64>()
+    secs: i64 = 0
+    amrap: bool = false
+    why: str = ""
+    /// progress / repeat / deload / start / manual
+    kind: str = "start"
+    sets: i64 = 3
+}
+
+pub const STALL_SESSIONS: i64 = 3
+pub const DELOAD: f64 = 0.10
+pub const AMRAP_DOUBLE: i64 = 10
+pub const TIME_STEP: i64 = 5
+
+fn top_weight(sess: Vec<SetRow>) -> f64 {
+    let w = 0.0
+    for s in sess { if s.kg > w { w = s.kg } }
+    w
+}
+
+/// Every planned set done, each at least its target reps (or seconds).
+fn hit_all(sess: Vec<SetRow>, it: Item) -> bool {
+    let planned = if it.sets > 0 { it.sets } else { 1 }
+    let n: i64 = 0
+    for s in sess {
+        if !s.done { continue }
+        n = n + 1
+        let tr = if s.treps != 0 { s.treps } else { it.reps_min }
+        if s.tsecs != 0 && s.secs < s.tsecs { return false }
+        if s.tsecs == 0 && tr != 0 && s.reps < tr { return false }
+    }
+    n >= planned
+}
+
+/// Most recent sessions in a row at `kg` that missed.
+fn stalled(history: Vec<Vec<SetRow>>, it: Item, kg: f64) -> i64 {
+    let n: i64 = 0
+    for sess in history {
+        let d = top_weight(sess) - kg
+        if d > 0.01 || d < -0.01 || hit_all(sess, it) { break }
+        n = n + 1
+    }
+    n
+}
+
+/// Sessions at `kg` (most recent first) without more total reps than the one before.
+fn stalled_double(history: Vec<Vec<SetRow>>, kg: f64) -> i64 {
+    let seq = Vec.new<i64>()
+    for sess in history {
+        let d = top_weight(sess) - kg
+        if d > 0.01 || d < -0.01 { break }
+        let t: i64 = 0
+        for s in sess { if s.done { t = t + s.reps } }
+        seq.push(t)
+    }
+    let n: i64 = 0
+    let i = 0u64
+    while i + 1 < seq.len() {
+        if seq[i] <= seq[i + 1] { n = n + 1 } else { break }
+        i = i + 1
+    }
+    if n > 0 { n + 1 } else { 0 }
+}
+
+fn repeat_i(v: i64, n: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for _ in 0..n.to_u64() { out.push(v) }
+    out
+}
+
+/// The next session's target for a routine item. `history`: earlier sessions of the exercise, most recent first.
+/// `rule`: the routine's rule (the item's own overrides it). `bw`: a bodyweight exercise (no load).
+pub fn next_target(it: Item, history: Vec<Vec<SetRow>>, unit: str, rule0: str, bw: bool) -> Target {
+    let rule = if it.rule != "" { it.rule.clone() } else { rule0.clone() }
+    let n = if it.sets > 0 { it.sets } else { 3 }
+    let rmin = if it.reps_min > 0 { it.reps_min } else { 5 }
+    let rmax = if it.reps_max > rmin { it.reps_max } else { rmin }
+    let inc = if it.inc > 0.0 { it.inc } else { from_unit(unit_step(unit), unit) }
+    let has_last = history.len() > 0
+    let last = if has_last { history[0].clone() } else { Vec.new<SetRow>() }
+
+    if it.kind == "cardio" {
+        if !has_last {
+            let secs = if it.secs > 0 { it.secs } else { 1200 }
+            return Target { reps: repeat_i(0, n), secs, why: "First session: log time and distance", kind: "start", sets: n }
+        }
+        let secs = if last[0].secs > 0 { last[0].secs } else { it.secs }
+        return Target { reps: repeat_i(0, n), secs, why: "Same as last time: beat the distance", kind: "repeat", sets: n }
+    }
+
+    if it.kind == "timed" || rule == "add_time" {
+        let base = if it.secs > 0 { it.secs } else { 30 }
+        if !has_last {
+            return Target { kg: it.first_kg, reps: repeat_i(0, n), secs: base, why: "First session: hold ${base} s", kind: "start", sets: n }
+        }
+        let want = base
+        for s in last { if s.tsecs > want { want = s.tsecs } }
+        let w = top_weight(last)
+        if rule == "manual" { return Target { kg: w, reps: repeat_i(0, n), secs: want, why: "Manual: same as last time", kind: "manual", sets: n } }
+        let held: i64 = 0
+        let min_held: i64 = -1
+        for s in last { if s.done { held = held + 1; if min_held < 0 || s.secs < min_held { min_held = s.secs } } }
+        if held >= n && min_held >= want {
+            return Target { kg: w, reps: repeat_i(0, n), secs: want + TIME_STEP, why: "+${TIME_STEP} s: held ${want} s on every set", kind: "progress", sets: n }
+        }
+        return Target { kg: w, reps: repeat_i(0, n), secs: want, why: "Same time: ${if min_held < 0 { 0 } else { min_held }} of ${want} s last time", kind: "repeat", sets: n }
+    }
+
+    // reps-based
+    if !has_last {
+        let why = if it.first_kg > 0.0 { "First session: ${wt(it.first_kg, unit)} to start" }
+                  else if !bw { "First session: find a weight you can lift with good form" } else { "First session: bodyweight" }
+        return Target { kg: it.first_kg, reps: repeat_i(rmin, n), amrap: rule == "greyskull", why, kind: "start", sets: n }
+    }
+    let w = top_weight(last)
+    let done = Vec.new<i64>()
+    for s in last { if s.done { done.push(s.reps) } }
+    if rule == "manual" {
+        let reps = Vec.new<i64>()
+        for r in done { if reps.len().to_i64() < n { reps.push(if r != 0 { r } else { rmin }) } }
+        while reps.len().to_i64() < n { reps.push(rmin) }
+        return Target { kg: w, reps, why: "Manual: same as last time", kind: "manual", sets: n }
+    }
+    if bw && w <= 0.0 {
+        let tgt = Vec.new<i64>()
+        for s in last { tgt.push(if s.treps != 0 { s.treps } else { rmin }) }
+        if tgt.len() == 0 { tgt.push(rmin) }
+        let top: i64 = 0
+        let want: i64 = 0
+        for t in tgt { if t > top { top = t }; want = want + t }
+        let got: i64 = 0
+        for r in done { got = got + r }
+        if hit_all(last, it) {
+            let nxt = Vec.new<i64>()
+            for t in tgt { if nxt.len().to_i64() < n { nxt.push(t + 1) } }
+            while nxt.len().to_i64() < n { nxt.push(top + 1) }
+            return Target { reps: nxt, amrap: rule == "greyskull", why: "+1 rep: bodyweight exercises progress in reps", kind: "progress", sets: n }
+        }
+        let same = Vec.new<i64>()
+        for t in tgt { if same.len().to_i64() < n { same.push(t) } }
+        while same.len().to_i64() < n { same.push(tgt[tgt.len() - 1]) }
+        return Target { reps: same, amrap: rule == "greyskull", why: "Same reps: ${got} of ${want} reps last time", kind: "repeat", sets: n }
+    }
+    let hit = hit_all(last, it)
+    if rule == "greyskull" {
+        if hit {
+            let amrap = if done.len() > 0 { done[done.len() - 1] } else { 0 }
+            if amrap >= AMRAP_DOUBLE {
+                return Target { kg: round_load(w + 2.0 * inc, unit), reps: repeat_i(rmin, n), amrap: true,
+                                why: "+${wt(2.0 * inc, unit)} (double jump): ${amrap} reps on the last set", kind: "progress", sets: n }
+            }
+            return Target { kg: round_load(w + inc, unit), reps: repeat_i(rmin, n), amrap: true, why: "+${wt(inc, unit)}: last session hit all reps", kind: "progress", sets: n }
+        }
+        return Target { kg: round_load(w * (1.0 - DELOAD), unit), reps: repeat_i(rmin, n), amrap: true, why: "Reset −10 %: missed reps at ${wt(w, unit)}", kind: "deload", sets: n }
+    }
+    if rule == "double" {
+        let lowest: i64 = -1
+        for r in done { if lowest < 0 || r < lowest { lowest = r } }
+        if hit && done.len().to_i64() >= n && lowest >= rmax {
+            return Target { kg: round_load(w + inc, unit), reps: repeat_i(rmin, n), why: "+${wt(inc, unit)}: every set hit ${rmax} reps (top of ${rmin}–${rmax})", kind: "progress", sets: n }
+        }
+        let stall = stalled_double(history, w)
+        if stall >= STALL_SESSIONS {
+            return Target { kg: round_load(w * (1.0 - DELOAD), unit), reps: repeat_i(rmin, n), why: "Deload −10 %: no rep gains for ${stall} sessions at ${wt(w, unit)}", kind: "deload", sets: n }
+        }
+        let nxt = Vec.new<i64>()
+        let top: i64 = rmin
+        for k in 0..n.to_u64() {
+            let base = if k < done.len() { done[k] } else { rmin }
+            let r = if base + 1 < rmin { rmin } else if base + 1 > rmax { rmax } else { base + 1 }
+            if r > top { top = r }
+            nxt.push(r)
+        }
+        return Target { kg: w, reps: nxt, why: "Same load, aim for ${top} reps (${rmin}–${rmax} range)", kind: "repeat", sets: n }
+    }
+    // linear
+    if hit {
+        return Target { kg: round_load(w + inc, unit), reps: repeat_i(rmin, n), why: "+${wt(inc, unit)}: last session hit all reps", kind: "progress", sets: n }
+    }
+    let stall = stalled(history, it, w)
+    if stall >= STALL_SESSIONS {
+        return Target { kg: round_load(w * (1.0 - DELOAD), unit), reps: repeat_i(rmin, n), why: "Deload −10 %: stalled ${stall} sessions at ${wt(w, unit)}", kind: "deload", sets: n }
+    }
+    let got: i64 = 0
+    for r in done { got = got + r }
+    let want: i64 = 0
+    for s in last { want = want + (if s.treps != 0 { s.treps } else { rmin }) }
+    if want == 0 { want = rmin * n }
+    Target { kg: w, reps: repeat_i(rmin, n), why: "Same weight: missed reps last time (${got}/${want})", kind: "repeat", sets: n }
+}
+
+// ---------------------------------------------------------------------------------------------- records
+
+/// A personal record: the heaviest weight, the best estimated 1RM, the most reps or the longest hold of an exercise.
+@derive(std.Json)
+pub struct Record {
+    ex: str = ""
+    /// Weight, e1RM, Reps, Time
+    what: str = ""
+    value: f64 = 0.0
+    /// the set: "100 kg × 5"
+    set_text: str = ""
+    day: i64 = 0
+}
+
+fn set_text(s: SetRow, unit: str) -> str {
+    if s.kind == "cardio" { return "${clock_text(s.secs)}${if s.km > 0.0 { " · ${nfmt(s.km)} km" } else { "" }}" }
+    if s.kind == "timed" { return if s.kg > 0.0 { "${wt(s.kg, unit)} · ${s.secs} s" } else { "${s.secs} s" } }
+    if s.kg > 0.0 { "${wt(s.kg, unit)} × ${s.reps}" } else { "${s.reps} reps" }
+}
+
+/// The bests of some sets of one exercise: weight, e1RM, reps (bodyweight) and time.
+fn bests(sets: Vec<SetRow>, unit: str, day: i64) -> Vec<Record> {
+    let out = Vec.new<Record>()
+    let bw = Record { what: "Weight" }
+    let be = Record { what: "e1RM" }
+    let br = Record { what: "Reps" }
+    let bt = Record { what: "Time" }
+    for s in sets {
+        if !s.done { continue }
+        if s.kg > bw.value { bw = Record { ex: s.ex.clone(), what: "Weight", value: s.kg, set_text: set_text(s, unit), day } }
+        let e = e1rm(s.kg, s.reps)
+        if e > be.value { be = Record { ex: s.ex.clone(), what: "e1RM", value: e, set_text: set_text(s, unit), day } }
+        if s.kg <= 0.0 && s.kind == "reps" && s.reps.to_f64() > br.value { br = Record { ex: s.ex.clone(), what: "Reps", value: s.reps.to_f64(), set_text: set_text(s, unit), day } }
+        if s.kind == "timed" && s.secs.to_f64() > bt.value { bt = Record { ex: s.ex.clone(), what: "Time", value: s.secs.to_f64(), set_text: set_text(s, unit), day } }
+    }
+    if bw.value > 0.0 { out.push(bw) }
+    if be.value > 0.0 { out.push(be) }
+    if br.value > 0.0 { out.push(br) }
+    if bt.value > 0.0 { out.push(bt) }
+    out
+}
+
+/// The records a finished workout set: its bests that beat every earlier workout's (an exercise's first time
+/// sets no record).
+pub fn new_records(db: Db, w: Workout) -> Vec<Record> {
+    let out = Vec.new<Record>()
+    for ex in positions(w) {
+        if ex == "" { continue }
+        let mine = Vec.new<SetRow>()
+        for s in w.sets { if s.ex == ex { mine.push(s.clone()) } }
+        let earlier = Vec.new<SetRow>()
+        for sess in history_of(db, ex, w.id) { for s in sess { earlier.push(s.clone()) } }
+        if earlier.len() == 0 { continue }
+        let old = bests(earlier, db.prefs.unit, 0)
+        for r in bests(mine, db.prefs.unit, w.day) {
+            let beat = true
+            for o in old { if o.what == r.what && o.value >= r.value - 0.001 { beat = false } }
+            if beat { out.push(r.clone()) }
+        }
+    }
+    out
+}
+
+/// Every exercise's records (the heaviest weight, or the most reps / the longest hold), the most recently set first.
+pub fn all_records(db: Db) -> Vec<Record> {
+    let seen = Vec.new<str>()
+    let out = Vec.new<Record>()
+    for wi in done_order(db) {
+        for s in db.workouts[wi].sets {
+            if seen.contains(s.ex) { continue }
+            seen.push(s.ex.clone())
+        }
+    }
+    for ex in seen {
+        let all = Vec.new<SetRow>()
+        let days = Vec.new<i64>()
+        for wi in done_order(db) {
+            for s in db.workouts[wi].sets { if s.ex == ex && s.done { all.push(s.clone()); days.push(db.workouts[wi].day) } }
+        }
+        // the day each best was set: the earliest set that reaches it
+        for r in bests(all, db.prefs.unit, 0) {
+            let rec = r.clone()
+            for k in 0..all.len() {
+                let s = all[k].clone()
+                let v = if r.what == "Weight" { s.kg } else if r.what == "e1RM" { e1rm(s.kg, s.reps) } else if r.what == "Reps" { s.reps.to_f64() } else { s.secs.to_f64() }
+                if v >= r.value - 0.001 { rec.day = days[k] }
+            }
+            if r.what == "e1RM" { continue }
+            out.push(rec)
+        }
+    }
+    // the most recent first
+    let sorted = Vec.new<Record>()
+    for r in out {
+        let at = sorted.len()
+        for k in 0..sorted.len() { if r.day > sorted[k].day { at = k; break } }
+        let _ = try sorted.insert(at, r.clone())
+    }
+    sorted
+}
+
+/// "Last time: 60 kg × 5, 5, 4" (or "" the first time).
+pub fn last_time(db: Db, ex: str, before: i64) -> str {
+    let h = history_of(db, ex, before)
+    if h.len() == 0 { return "" }
+    let s = h[0].clone()
+    if s[0].kind != "reps" { return "Last time: ${set_text(s[0], db.prefs.unit)}" }
+    let reps = ""
+    let same = true
+    for k in 0..s.len() {
+        if k > 0 { reps.push(", ") }
+        reps.push("${s[k].reps}")
+        if s[k].kg != s[0].kg { same = false }
+    }
+    if same && s[0].kg > 0.0 { return "Last time: ${wt(s[0].kg, db.prefs.unit)} × ${reps}" }
+    let all = ""
+    for k in 0..s.len() {
+        if k > 0 { all.push(", ") }
+        all.push(set_text(s[k], db.prefs.unit))
+    }
+    "Last time: ${all}"
+}
+
+// ---------------------------------------------------------------------------------------------- plates
+
+pub fn plates_of(unit: str) -> Vec<f64> { if unit == "lb" { [45.0, 35.0, 25.0, 10.0, 5.0, 2.5] } else { [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25] } }
+
+/// Plates per side for `total` on a bar of `bar` (both in the unit shown), largest first; what is left per side
+/// that the plates cannot make is the last entry when it is not 0 (as a negative number).
+pub fn plates_for(total: f64, unit: str, bar: f64) -> Vec<f64> {
+    let side = (total - bar) / 2.0
+    let out = Vec.new<f64>()
+    if side <= 0.0 { return out }
+    for p in plates_of(unit) {
+        while side + 0.000001 >= p { out.push(p); side = side - p }
+    }
+    let left = std.f64.round(side * 1000.0) / 1000.0
+    if left > 0.0 { out.push(-left) }
+    out
+}
+
+/// "20 + 10 + 2.5 a side" (or "Just the bar").
+pub fn plates_text(total_kg: f64, db: Db) -> str {
+    let unit = db.prefs.unit
+    let bar = to_unit(db.prefs.bar_kg, unit)
+    let p = plates_for(round_to(to_unit(total_kg, unit), 0.05), unit, bar)
+    if p.len() == 0 { return "Just the bar (${nfmt(round_to(bar, 0.05))} ${unit})" }
+    let out = ""
+    let left = 0.0
+    for x in p {
+        if x < 0.0 { left = -x; continue }
+        if out != "" { out.push(" + ") }
+        out.push(nfmt(x))
+    }
+    out.push(" a side")
+    if left > 0.0 { out.push(" (${nfmt(left)} short)") }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------- progress numbers
+
+/// The Monday of `day`'s week.
+pub fn monday_of(day: i64) -> i64 { day - weekday(day) }
+
+/// Finished workouts in the week starting on Monday `mon`.
+pub fn workouts_in_week(db: Db, mon: i64) -> i64 {
+    let n: i64 = 0
+    for w in db.workouts { if w.status == "done" && w.day >= mon && w.day < mon + 7 { n = n + 1 } }
+    n
+}
+
+/// Weeks in a row (ending this week, or last week while this one is not there yet) with at least `per_week`
+/// workouts.
+pub fn streak_weeks(db: Db, today: i64, per_week: i64) -> i64 {
+    let need = if per_week < 1 { 1 } else { per_week }
+    let mon = monday_of(today)
+    if workouts_in_week(db, mon) < need { mon = mon - 7 }
+    let n: i64 = 0
+    while workouts_in_week(db, mon) >= need && n < 520 { n = n + 1; mon = mon - 7 }
+    n
+}
+
+/// Tonnage (kg) of each of the last `weeks` weeks, the oldest first (this week last).
+pub fn weekly_volume(db: Db, today: i64, weeks: i64) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    let first = monday_of(today) - 7 * (weeks - 1)
+    for k in 0..weeks.to_u64() {
+        let mon = first + 7 * k.to_i64()
+        let v = 0.0
+        for w in db.workouts { if w.status == "done" && w.day >= mon && w.day < mon + 7 { v = v + volume(w.sets) } }
+        out.push(v)
+    }
+    out
+}
+
+/// Workouts of each of the last `weeks` weeks, the oldest first.
+pub fn weekly_count(db: Db, today: i64, weeks: i64) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    let first = monday_of(today) - 7 * (weeks - 1)
+    for k in 0..weeks.to_u64() { out.push(workouts_in_week(db, first + 7 * k.to_i64()).to_f64()) }
+    out
+}
+
+/// The labels of those weeks ("7 Dec"), one a line.
+pub fn week_labels(today: i64, weeks: i64) -> str {
+    let out = ""
+    let first = monday_of(today) - 7 * (weeks - 1)
+    for k in 0..weeks.to_u64() {
+        if k > 0 { out.push("\n") }
+        let (_y, m, d) = civil_from_days(first + 7 * k.to_i64())
+        out.push("${d} ${month_short(m)}")
+    }
+    out
+}
+
+/// The totals since day `from`: workouts, sets, tonnage (kg) and time (seconds).
+pub struct Totals {
+    workouts: i64 = 0
+    sets: i64 = 0
+    volume: f64 = 0.0
+    secs: i64 = 0
+}
+
+pub fn totals_since(db: Db, from: i64) -> Totals {
+    let t = Totals {}
+    for w in db.workouts {
+        if w.status != "done" || w.day < from { continue }
+        t.workouts = t.workouts + 1
+        for s in w.sets { if s.done { t.sets = t.sets + 1 } }
+        t.volume = t.volume + volume(w.sets)
+        t.secs = t.secs + (w.ended - w.began)
+    }
+    t
+}
+
+/// Sets per body part since day `from` (a set counts for its exercise's part), in PARTS order without "All".
+pub fn part_sets(db: Db, from: i64) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    for _ in 1..8u64 { out.push(0.0) }
+    let cache = Map.new<str, str>()
+    for w in db.workouts {
+        if w.status != "done" || w.day < from { continue }
+        for s in w.sets {
+            if !s.done { continue }
+            let part = cache.lookup(s.ex) ?? ""
+            if part == "" { part = exercise(db, s.ex).part; cache.insert(s.ex.clone(), part.clone()) }
+            for k in 1..8u64 { if PARTS[k] == part { out[k - 1] = out[k - 1] + 1.0 } }
+        }
+    }
+    out
+}
+
+/// Minutes trained on each day from `from` to `to` (inclusive), in day order.
+pub fn day_minutes(db: Db, from: i64, to: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for _ in from..(to + 1) { out.push(0) }
+    for w in db.workouts {
+        if w.status != "done" || w.day < from || w.day > to { continue }
+        let k = (w.day - from).to_u64()
+        out[k] = out[k] + (w.ended - w.began + 59) / 60
+    }
+    out
+}
+
+/// The e1RM of each session of an exercise, the oldest first (sessions without one are left out).
+pub fn e1rm_series(db: Db, ex: str) -> Vec<f64> {
+    let h = history_of(db, ex, 0)
+    let out = Vec.new<f64>()
+    let i = h.len()
+    while i > 0 {
+        i = i - 1
+        let v = best_e1rm(h[i])
+        if v > 0.0 { out.push(v) }
+    }
+    out
+}

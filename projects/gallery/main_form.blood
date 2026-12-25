@@ -1,0 +1,602 @@
+namespace gallery
+
+// The Bloodwork gallery: every component of the palette, one page per group (Tabs switch a Notebook).
+// Each handler below says what happened in the status line at the bottom (`lbl_status`).
+
+/// Your own data for MainForm: add fields here; the form keeps it in `frmMain.data`.
+@derive(std.Json) pub struct MainFormData {
+    clicks: i64 = 0
+    seconds: i64 = 0
+    shuffles: u64 = 0
+    pts: Vec<f32> = Vec.new<f32>()
+}
+
+const PAGES: i64 = 12
+const DOTS: [str; 4] = ["#dc1f3a", "#0a84ff", "#30d158", "#ffd60a"]
+const BARS: [str; 3] = ["12,19,7,15,22", "20,8,16,11,5", "6,14,21,9,17"]
+const LINES: [str; 3] = ["12,19,7,15,22\n8,11,14,9,16", "5,9,14,18,24\n12,10,9,7,6", "16,12,18,9,14\n4,8,6,10,12"]
+const SPARKS: [str; 3] = ["3,5,4,8,6,9,7,11", "9,7,8,5,6,4,5,2", "2,6,3,7,4,8,5,9"]
+
+/// Writes `s` in the status line.
+fn say(mut frmMain: MainForm, s: str) {
+    frmMain.lbl_status = s.clone()
+}
+
+/// Line `i` of a list of items (one a line); "" when out of range.
+fn pick(items: str, i: i64) -> str {
+    let v = items.split("\n")
+    if i >= 0 && i.to_u64() < v.len() { v[i.to_u64()].trim().clone() } else { "" }
+}
+
+/// Shows page `k` (Tabs and the Notebook that holds the pages).
+fn show_page(mut frmMain: MainForm, k: i64) {
+    let p = if k < 0 { PAGES - 1 } else if k >= PAGES { 0 } else { k }
+    frmMain.tab_pages = p
+    frmMain.nb_pages = p
+    frmMain.dp_when_visible = p == 3          // a DatePicker draws outside its block: the Notebook cannot hide it
+    say(mut frmMain, "Page: ${pick(frmMain.tab_pages_items, p)}")
+}
+
+/// The PaintBox: a hint and a dot for every tap.
+fn paint_dots(mut frmMain: MainForm) {
+    let p = cell.Paint.new(380.0, 260.0)
+    p.rect(1.0, 1.0, 378.0, 258.0, "#48484a", 1.0)
+    p.text(12.0, 22.0, "Tap to draw a dot", "#8e8e93", 13.0)
+    let n = frmMain.data.pts.len() / 2
+    for i in 0..n {
+        p.fill_circle(frmMain.data.pts[2 * i], frmMain.data.pts[2 * i + 1], 9.0, DOTS[i % 4])
+    }
+    frmMain.cnv_draw = p.ops()
+}
+
+/// MainForm.on_create
+fn form_create(mut frmMain: MainForm) {
+    frmMain.vl_rows_items = cell.numbered_rows(10000, "Row ")
+    frmMain.term = "Bloodwork gallery console. Type help."
+    frmMain.md_view = frmMain.rich_notes.clone()
+    paint_dots(mut frmMain)
+}
+
+/// tab_pages.on_change
+fn tab_pages_change(mut frmMain: MainForm) {
+    show_page(mut frmMain, frmMain.tab_pages)
+}
+
+// ------------------------------------------------------------------------------------------ Buttons
+
+/// btn_hello.on_click
+fn btn_hello_click(mut frmMain: MainForm) {
+    frmMain.data.clicks = frmMain.data.clicks + 1
+    frmMain.bdg_count = "${frmMain.data.clicks}"
+    say(mut frmMain, "Hello! The button was clicked ${frmMain.data.clicks} times (see the badge).")
+}
+
+/// btn_primary.on_click
+fn btn_primary_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Primary button clicked")
+}
+
+/// tgl_bold.on_toggle
+fn tgl_bold_toggle(mut frmMain: MainForm) {
+    frmMain.lbl_big = if frmMain.tgl_bold { "A BIG BOLD LABEL!" } else { "A big bold label" }
+    frmMain.lbl_big_color = if frmMain.tgl_bold { "#ffd60a" } else { "" }
+    say(mut frmMain, if frmMain.tgl_bold { "Toggle on" } else { "Toggle off" })
+}
+
+/// sb_save.on_click
+fn sb_save_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Saved")
+}
+
+/// sb_save.on_choose
+fn sb_save_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Split button: ${pick(frmMain.sb_save_items, frmMain.sb_save)}")
+}
+
+/// lnk_more.on_click
+fn lnk_more_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Link clicked: every control here comes from the Bloodwork palette")
+}
+
+/// chp_vegan.on_toggle
+fn chp_vegan_toggle(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.chp_vegan { "Vegan: yes" } else { "Vegan: no" })
+}
+
+/// chp_spicy.on_toggle
+fn chp_spicy_toggle(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.chp_spicy { "Spicy: yes" } else { "Spicy: no" })
+}
+
+// ------------------------------------------------------------------------------------------ Text
+
+/// txt_name.on_change
+fn txt_name_change(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.txt_name == "" { "Type your name" } else { "Hello, ${frmMain.txt_name}!" })
+}
+
+/// pwd_pin.on_change
+fn pwd_pin_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Password: ${frmMain.pwd_pin.len()} characters")
+}
+
+/// sch_find.on_change
+fn sch_find_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Searching for “${frmMain.sch_find}”")
+}
+
+/// num_qty.on_change
+fn num_qty_change(mut frmMain: MainForm) {
+    if frmMain.num_qty < 0.0 { frmMain.num_qty = 0.0 }
+    say(mut frmMain, "Quantity: ${frmMain.num_qty.to_i64()}")
+}
+
+/// cbx_fruit.on_change
+fn cbx_fruit_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Fruit: ${frmMain.cbx_fruit}")
+}
+
+/// hk_key.on_change
+fn hk_key_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Shortcut: ${frmMain.hk_key}")
+}
+
+/// otp_code.on_change
+fn otp_code_change(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.otp_code.len() == 4 { "Code ${frmMain.otp_code} entered" } else { "Code: ${frmMain.otp_code}" })
+}
+
+/// mem_note.on_change
+fn mem_note_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Memo: ${frmMain.mem_note.split("\n").len()} lines, ${frmMain.mem_note.len()} characters")
+}
+
+/// tag_topics.on_change
+fn tag_topics_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Tags: ${frmMain.tag_topics.replace("\n", ", ")}")
+}
+
+// ------------------------------------------------------------------------------------------ Choices
+
+/// chk_gift.on_toggle
+fn chk_gift_toggle(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.chk_gift { "Gift wrap: yes" } else { "Gift wrap: no" })
+}
+
+/// chk3_all.on_toggle
+fn chk3_all_toggle(mut frmMain: MainForm) {
+    let st = if frmMain.chk3_all == 0 { "none" } else if frmMain.chk3_all == 1 { "all" } else { "some" }
+    say(mut frmMain, "Toppings: ${st}")
+}
+
+/// sw_express.on_toggle
+fn sw_express_toggle(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.sw_express { "Express delivery on" } else { "Express delivery off" })
+}
+
+/// rb_card.on_change, rb_cash.on_change
+fn pay_change(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.rb_cash { "Paying in cash" } else { "Paying by card" })
+}
+
+/// seg_size.on_change
+fn seg_size_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Size: ${pick(frmMain.seg_size_items, frmMain.seg_size)}")
+}
+
+/// sel_colour.on_change
+fn sel_colour_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Colour: ${pick(frmMain.sel_colour_items, frmMain.sel_colour)}")
+}
+
+/// rat_stars.on_change
+fn rat_stars_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Rated ${frmMain.rat_stars} of ${frmMain.rat_stars_count}")
+}
+
+/// tgg_fmt.on_change
+fn tgg_fmt_change(mut frmMain: MainForm) {
+    let on = ""
+    for s in frmMain.tgg_fmt.split(",") {
+        if s != "" {
+            if on != "" { on.push(", ") }
+            on.push(pick(frmMain.tgg_fmt_items, std.num.parse_i64(s) ?? -1))
+        }
+    }
+    say(mut frmMain, if on == "" { "Format: plain" } else { "Format: ${on}" })
+}
+
+/// sld_vol.on_change
+fn sld_vol_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Volume ${(frmMain.sld_vol * 100.0).to_i64()}%")
+}
+
+/// rng_price.on_change
+fn rng_price_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Price range ${frmMain.rng_price}")
+}
+
+/// clr_pick.on_change
+fn clr_pick_change(mut frmMain: MainForm) {
+    frmMain.pnl_box_color = frmMain.clr_pick.clone()
+    say(mut frmMain, "Colour ${frmMain.clr_pick} (the Panel on the Layout page takes it)")
+}
+
+/// emo_pick.on_change
+fn emo_pick_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Emoji ${frmMain.emo_pick}")
+}
+
+// ------------------------------------------------------------------------------------------ Dates
+
+/// cal_day.on_change
+fn cal_day_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Calendar: ${frmMain.cal_day}")
+}
+
+/// dr_trip.on_change
+fn dr_trip_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Trip: ${frmMain.dr_trip}")
+}
+
+/// dp_when.on_change
+fn dp_when_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Delivery on ${frmMain.dp_when}")
+}
+
+/// tf_time.on_change
+fn tf_time_change(mut frmMain: MainForm) {
+    say(mut frmMain, "At ${frmMain.tf_time}")
+}
+
+// ------------------------------------------------------------------------------------------ Lists
+
+/// lst_city.on_change
+fn lst_city_change(mut frmMain: MainForm) {
+    say(mut frmMain, "City: ${pick(frmMain.lst_city_items, frmMain.lst_city)}")
+}
+
+/// lv_set.on_choose
+fn lv_set_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "List view line ${frmMain.lv_set}")
+}
+
+/// vl_rows.on_choose
+fn vl_rows_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Virtual list: ${pick(frmMain.vl_rows_items, frmMain.vl_rows)} of 10,000")
+}
+
+/// drg_todo.on_drop
+fn drg_todo_drop(mut frmMain: MainForm) {
+    say(mut frmMain, "Moved row ${frmMain.drg_todo_from + 1} to ${frmMain.drg_todo_to + 1}")
+}
+
+/// pag_pages.on_change
+fn pag_pages_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Page ${frmMain.pag_pages + 1} of ${frmMain.pag_pages_pages}")
+}
+
+// ------------------------------------------------------------------------------------------ Tables
+
+/// tbl_cart.on_choose
+fn tbl_cart_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Grid row: ${pick(frmMain.tbl_cart_rows, frmMain.tbl_cart).replace("|", ", ")}")
+}
+
+/// dg_items.on_choose
+fn dg_items_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Data grid row ${frmMain.dg_items + 1}")
+}
+
+/// dg_items.on_sort
+fn dg_items_sort(mut frmMain: MainForm) {
+    say(mut frmMain, "Sorted by column ${frmMain.dg_items_sort + 1}${if frmMain.dg_items_desc { ", descending" } else { "" }}")
+}
+
+/// dg_items.on_check
+fn dg_items_check(mut frmMain: MainForm) {
+    say(mut frmMain, "Checked rows: ${frmMain.dg_items_checked}")
+}
+
+/// tv_files.on_choose
+fn tv_files_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Tree: ${pick(frmMain.tv_files_items, frmMain.tv_files)}")
+}
+
+/// tt_files.on_choose
+fn tt_files_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Tree grid: ${pick(frmMain.tt_files_items, frmMain.tt_files).replace("|", ", ")}")
+}
+
+// ------------------------------------------------------------------------------------------ Charts
+
+/// btn_shuffle.on_click
+fn btn_shuffle_click(mut frmMain: MainForm) {
+    frmMain.data.shuffles = frmMain.data.shuffles + 1
+    let k = frmMain.data.shuffles % 3
+    frmMain.bar_week = BARS[k]
+    frmMain.line_week = LINES[k]
+    frmMain.area_week = LINES[(k + 1) % 3]
+    frmMain.spk_trend = SPARKS[k]
+    frmMain.st_orders = "${1284 + frmMain.data.shuffles * 17}"
+    say(mut frmMain, "New numbers for the charts")
+}
+
+// ------------------------------------------------------------------------------------------ Layout
+
+/// pnl_box.on_click
+fn pnl_box_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Panel clicked")
+}
+
+/// btn_recolour.on_click
+fn btn_recolour_click(mut frmMain: MainForm) {
+    frmMain.data.clicks = frmMain.data.clicks + 1
+    frmMain.pnl_box_color = DOTS[frmMain.data.clicks.to_u64() % 4]
+    say(mut frmMain, "Panel colour ${frmMain.pnl_box_color}")
+}
+
+/// crd_trip.on_choose
+fn crd_trip_choose(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.crd_trip_choice == 1 { "Booked the lake weekend" } else { "Maybe later" })
+}
+
+/// hro_top.on_click
+fn hro_top_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Hello from the banner")
+}
+
+/// btn_nb_next.on_click
+fn btn_nb_next_click(mut frmMain: MainForm) {
+    frmMain.nb_demo = 1
+}
+
+/// btn_nb_back.on_click
+fn btn_nb_back_click(mut frmMain: MainForm) {
+    frmMain.nb_demo = 0
+}
+
+/// acc_faq.on_change
+fn acc_faq_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Accordion section ${frmMain.acc_faq + 1}")
+}
+
+/// spl_panes.on_change
+fn spl_panes_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Splitter at ${(frmMain.spl_panes * 100.0).to_i64()}%")
+}
+
+/// dck_tools.on_change
+fn dck_tools_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Dock layout: ${frmMain.dck_tools}")
+}
+
+// ------------------------------------------------------------------------------------------ Menus
+
+/// ttl_win.on_choose
+fn ttl_win_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Title bar button ${frmMain.ttl_win_choice}")
+}
+
+/// mb_main.on_choose
+fn mb_main_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Menu: ${frmMain.mb_main_path}")
+}
+
+/// tb_tools.on_choose
+fn tb_tools_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Toolbar button ${frmMain.tb_tools + 1}")
+}
+
+/// nav_orders.on_choose
+fn nav_orders_choose(mut frmMain: MainForm) {
+    say(mut frmMain, if frmMain.nav_orders_choice < 0 { "Back" } else { "Nav bar action ${frmMain.nav_orders_choice + 1}" })
+}
+
+/// bc_path.on_choose
+fn bc_path_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Breadcrumb: ${pick(frmMain.bc_path_items, frmMain.bc_path)}")
+}
+
+/// stp_order.on_choose
+fn stp_order_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Step: ${pick(frmMain.stp_order_items, frmMain.stp_order)}")
+}
+
+/// mnu_actions.on_choose
+fn mnu_actions_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Menu: ${pick(frmMain.mnu_actions_items, frmMain.mnu_actions)}")
+}
+
+/// btn_ctx.on_click
+fn btn_ctx_click(mut frmMain: MainForm) {
+    frmMain.ctx_file = true
+}
+
+/// ctx_file.on_choose
+fn ctx_file_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Context menu: ${frmMain.ctx_file_path}")
+}
+
+/// btn_popup.on_click
+fn btn_popup_click(mut frmMain: MainForm) {
+    frmMain.pm_edit_popup(380.0, 540.0)
+}
+
+/// pi_cut.on_click
+fn pi_cut_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Popup menu: Cut")
+}
+
+/// pi_copy.on_click
+fn pi_copy_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Popup menu: Copy")
+}
+
+/// pi_paste.on_click
+fn pi_paste_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Popup menu: Paste")
+}
+
+/// mi_about.on_click
+fn mi_about_click(mut frmMain: MainForm) {
+    frmMain.dlg_confirm_title = "Bloodwork gallery"
+    frmMain.dlg_confirm_message = "Every component of the Bloodwork palette, made with Bloodcell."
+    frmMain.dlg_confirm_items = "OK"
+    frmMain.dlg_confirm = true
+}
+
+/// mi_quit.on_click
+fn mi_quit_click(mut frmMain: MainForm) {
+    frmMain.close()
+}
+
+/// mi_next.on_click
+fn mi_next_click(mut frmMain: MainForm) {
+    show_page(mut frmMain, frmMain.tab_pages + 1)
+}
+
+/// mi_prev.on_click
+fn mi_prev_click(mut frmMain: MainForm) {
+    show_page(mut frmMain, frmMain.tab_pages - 1)
+}
+
+/// mi_cmds.on_click
+fn mi_cmds_click(mut frmMain: MainForm) {
+    frmMain.cmd_palette = true
+}
+
+// ------------------------------------------------------------------------------------------ Feedback
+
+/// alr_saved.on_click
+fn alr_saved_click(mut frmMain: MainForm) {
+    let kind = if frmMain.alr_saved_kind == "info" { "success" } else if frmMain.alr_saved_kind == "success" { "warning" } else if frmMain.alr_saved_kind == "warning" { "error" } else { "info" }
+    frmMain.alr_saved_kind = kind.clone()
+    frmMain.alr_saved = "Alert: ${kind}"
+    say(mut frmMain, "Alert kind ${kind} (click it again)")
+}
+
+/// emp_files.on_click
+fn emp_files_click(mut frmMain: MainForm) {
+    frmMain.tst_done = "Add a file: pressed"
+    frmMain.tst_done_shown = true
+}
+
+/// btn_dialog.on_click
+fn btn_dialog_click(mut frmMain: MainForm) {
+    frmMain.dlg_confirm_title = "Delete file?"
+    frmMain.dlg_confirm_message = "This cannot be undone."
+    frmMain.dlg_confirm_items = "Cancel\nDelete"
+    frmMain.dlg_confirm = true
+}
+
+/// dlg_confirm.on_choose
+fn dlg_confirm_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Dialog: ${pick(frmMain.dlg_confirm_items, frmMain.dlg_confirm_choice)}")
+}
+
+/// btn_sheet.on_click
+fn btn_sheet_click(mut frmMain: MainForm) {
+    frmMain.sht_share = true
+}
+
+/// sht_share.on_choose
+fn sht_share_choose(mut frmMain: MainForm) {
+    say(mut frmMain, "Sheet: ${pick(frmMain.sht_share_items, frmMain.sht_share_choice)}")
+}
+
+/// btn_toast.on_click
+fn btn_toast_click(mut frmMain: MainForm) {
+    frmMain.tst_done = "Copied to the clipboard"
+    frmMain.tst_done_shown = !frmMain.tst_done_shown
+}
+
+/// btn_cmd.on_click
+fn btn_cmd_click(mut frmMain: MainForm) {
+    frmMain.cmd_palette = true
+}
+
+/// act_palette.on_execute
+fn act_palette_execute(mut frmMain: MainForm) {
+    frmMain.cmd_palette = true
+}
+
+/// cmd_palette.on_choose
+fn cmd_palette_choose(mut frmMain: MainForm) {
+    let c = frmMain.cmd_palette_choice
+    if c == 0 { show_page(mut frmMain, frmMain.tab_pages + 1) }
+    if c == 1 { show_page(mut frmMain, frmMain.tab_pages - 1) }
+    if c == 2 { btn_toast_click(mut frmMain) }
+    if c == 3 { btn_dialog_click(mut frmMain) }
+    if c == 4 { mi_about_click(mut frmMain) }
+}
+
+/// btn_pop.on_click
+fn btn_pop_click(mut frmMain: MainForm) {
+    frmMain.pop_tip = !frmMain.pop_tip
+}
+
+/// btn_tip.on_click
+fn btn_tip_click(mut frmMain: MainForm) {
+    frmMain.tip_saved_shown = !frmMain.tip_saved_shown
+}
+
+// ------------------------------------------------------------------------------------------ Media
+
+/// img_photo.on_click
+fn img_photo_click(mut frmMain: MainForm) {
+    say(mut frmMain, "Picture: ${frmMain.img_photo}")
+}
+
+/// car_pics.on_change
+fn car_pics_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Carousel picture ${frmMain.car_pics + 1}")
+}
+
+// ------------------------------------------------------------------------------------------ Code
+
+/// ed_code.on_change
+fn ed_code_change(mut frmMain: MainForm) {
+    say(mut frmMain, "Code: ${frmMain.ed_code.split("\n").len()} lines")
+}
+
+/// rich_notes.on_change
+fn rich_notes_change(mut frmMain: MainForm) {
+    frmMain.md_view = frmMain.rich_notes.clone()
+}
+
+/// term.on_submit
+fn term_submit(mut frmMain: MainForm) {
+    let c = frmMain.term_command.trim().clone()
+    let answer = if c == "help" { "Commands: help, hello, page <1-12>, clear" }
+        else if c == "hello" { "Hello from Blood!" }
+        else if c.starts_with("page ") { "Opening page ${c[5..c.len()]}" }
+        else { "unknown command: ${c}" }
+    if c == "clear" {
+        frmMain.term = ""
+    } else {
+        frmMain.term = "${frmMain.term}\n$ ${c}\n${answer}"
+    }
+    if c.starts_with("page ") {
+        let k = std.num.parse_i64(c[5..c.len()].trim()) ?? 0
+        if k >= 1 && k <= PAGES { show_page(mut frmMain, k - 1) }
+    }
+}
+
+/// cnv_draw.on_tap
+fn cnv_draw_tap(mut frmMain: MainForm) {
+    frmMain.data.pts.push(frmMain.cnv_draw_x)
+    frmMain.data.pts.push(frmMain.cnv_draw_y)
+    paint_dots(mut frmMain)
+    say(mut frmMain, "Dot at ${frmMain.cnv_draw_x.to_i64()}, ${frmMain.cnv_draw_y.to_i64()}")
+}
+
+// ------------------------------------------------------------------------------------------ Timer
+
+/// tmr_clock.on_timer
+fn tmr_clock_timer(mut frmMain: MainForm) {
+    frmMain.data.seconds = frmMain.data.seconds + 1
+    frmMain.lbl_clock = "Timer: ${frmMain.data.seconds} s"
+    frmMain.pb_fill = if frmMain.pb_fill >= 0.99 { 0.0 } else { frmMain.pb_fill + 0.1 }
+    frmMain.bsy_load = frmMain.bsy_load + 10
+}

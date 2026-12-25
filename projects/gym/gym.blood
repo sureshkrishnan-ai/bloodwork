@@ -1,0 +1,624 @@
+namespace gym
+
+// Gym's data: the profile and settings, the routines and the week plan, workouts with their sets, body
+// measurements and your own exercises. One `Db` value, kept as one JSON file (the hosts write it to a new file
+// beside the old one and rename it over: an interrupted write never leaves half a file). Pure functions only:
+// the screens (main.blood) and the tests call them, and they are the Blood services TSX screens call.
+
+/// One exercise of a routine and its plan.
+@derive(std.Json)
+pub struct Item {
+    ex: str = ""
+    /// reps / timed / cardio
+    kind: str = "reps"
+    sets: i64 = 3
+    reps_min: i64 = 5
+    reps_max: i64 = 5
+    /// timed and cardio sets: the seconds to hold or to go
+    secs: i64 = 0
+    /// rest after each set, seconds
+    rest: i64 = 120
+    /// the progression rule ("" = the routine's)
+    rule: str = ""
+    /// kg a step up (0: 2.5 kg, or 5 lb)
+    inc: f64 = 0.0
+    /// kg for the first session (0: find a weight)
+    first_kg: f64 = 0.0
+}
+
+@derive(std.Json)
+pub struct Routine {
+    id: i64 = 0
+    name: str = ""
+    /// linear / greyskull / double / manual
+    rule: str = "linear"
+    items: Vec<Item> = Vec.new<Item>()
+}
+
+/// A set of a workout: planned (done false, the targets filled in) or logged.
+@derive(std.Json)
+pub struct SetRow {
+    ex: str = ""
+    /// the exercise's place in the workout (0, 1, ...)
+    pos: i64 = 0
+    kind: str = "reps"
+    kg: f64 = 0.0
+    reps: i64 = 0
+    secs: i64 = 0
+    km: f64 = 0.0
+    done: bool = false
+    /// as many reps as possible (Greyskull's last set)
+    amrap: bool = false
+    /// the plan: weight, reps, seconds
+    tkg: f64 = 0.0
+    treps: i64 = 0
+    tsecs: i64 = 0
+    rest: i64 = 120
+}
+
+@derive(std.Json)
+pub struct Workout {
+    id: i64 = 0
+    routine: i64 = 0
+    name: str = ""
+    day: i64 = 0
+    /// local time, seconds since 1970
+    began: i64 = 0
+    ended: i64 = 0
+    /// active / done
+    status: str = "active"
+    /// body weight that day (0 not given)
+    bw: f64 = 0.0
+    sets: Vec<SetRow> = Vec.new<SetRow>()
+    /// why each exercise has its target ("+2.5 kg: last session hit all reps"), by position
+    why: Vec<str> = Vec.new<str>()
+    /// the rest timer: when it ends (0: not resting) and how long it was
+    rest_end: i64 = 0
+    rest_len: i64 = 0
+    /// the exercise on screen (position)
+    cur: i64 = 0
+}
+
+/// Body measurements of a day (0: not measured). Lengths in cm, body fat in %.
+@derive(std.Json)
+pub struct Measure {
+    day: i64 = 0
+    kg: f64 = 0.0
+    waist: f64 = 0.0
+    chest: f64 = 0.0
+    arm: f64 = 0.0
+    thigh: f64 = 0.0
+    fat: f64 = 0.0
+}
+
+/// An exercise of your own.
+@derive(std.Json)
+pub struct Custom {
+    id: str = ""
+    name: str = ""
+    part: str = "Other"
+    equip: str = "Other"
+    kind: str = "reps"
+}
+
+@derive(std.Json)
+pub struct Prefs {
+    name: str = ""
+    height_cm: f64 = 0.0
+    /// kg / lb (weights are kept in kg)
+    unit: str = "kg"
+    /// 0 automatic (the system's), 1 light, 2 dark
+    look: i64 = 0
+    /// rest between sets when a routine says none, seconds
+    rest: i64 = 120
+    week_goal: i64 = 3
+    goal_kg: f64 = 0.0
+    bar_kg: f64 = 20.0
+    /// vibrate when a rest ends
+    buzz: bool = true
+}
+
+@derive(std.Json)
+pub struct Db {
+    version: i64 = 1
+    prefs: Prefs = Prefs {}
+    routines: Vec<Routine> = Vec.new<Routine>()
+    /// Monday .. Sunday: the routine of the day (0: rest)
+    week: Vec<i64> = [0, 0, 0, 0, 0, 0, 0]
+    workouts: Vec<Workout> = Vec.new<Workout>()
+    body: Vec<Measure> = Vec.new<Measure>()
+    custom: Vec<Custom> = Vec.new<Custom>()
+    next_id: i64 = 1
+    /// the welcome page was answered
+    ready: bool = false
+}
+
+// ---------------------------------------------------------------------------------------------- the library
+
+/// An exercise of the library (the bundled ones and yours).
+pub struct Exercise {
+    id: str = ""
+    name: str = ""
+    /// Chest, Back, Shoulders, Arms, Legs, Core, Cardio, Other
+    part: str = ""
+    equip: str = ""
+    level: str = ""
+    kind: str = "reps"
+    mech: str = ""
+    primary: Vec<str> = Vec.new<str>()
+    secondary: Vec<str> = Vec.new<str>()
+    /// its place among the popular ones (1 first; 0 not)
+    rank: i64 = 0
+    custom: bool = false
+}
+
+pub const PARTS: [str; 8] = ["All", "Chest", "Back", "Shoulders", "Arms", "Legs", "Core", "Cardio"]
+pub const EQUIPS: [str; 7] = ["Any", "Barbell", "Dumbbell", "Bodyweight", "Machine", "Cable", "Other"]
+
+fn exercise_of_row(row: str) -> Exercise {
+    let f = row.split("|")
+    if f.len() < 10 { return Exercise {} }
+    Exercise { id: f[0].clone(), name: f[1].clone(), part: f[2].clone(), equip: f[3].clone(), level: f[4].clone(),
+               kind: f[5].clone(), mech: f[6].clone(), primary: words(f[7]), secondary: words(f[8]), rank: int(f[9], 0) }
+}
+
+fn words(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for w in s.split(",") { if w.trim() != "" { out.push(w.trim()) } }
+    out
+}
+
+/// Every exercise: the bundled library (alphabetical), then yours.
+pub fn library(db: Db) -> Vec<Exercise> {
+    let out = Vec.new<Exercise>()
+    for i in 0..LIB_COUNT { out.push(exercise_of_row(LIB_ROWS[i])) }
+    for c in db.custom { out.push(custom_exercise(c)) }
+    out
+}
+
+fn custom_exercise(c: Custom) -> Exercise {
+    Exercise { id: c.id.clone(), name: c.name.clone(), part: c.part.clone(), equip: c.equip.clone(), kind: c.kind.clone(),
+               level: "", custom: true }
+}
+
+/// One exercise by id (a blank one with the id as its name when it is not known).
+pub fn exercise(db: Db, id: str) -> Exercise {
+    let head = "${id}|"
+    for i in 0..LIB_COUNT {
+        if LIB_ROWS[i].starts_with(head) { return exercise_of_row(LIB_ROWS[i]) }
+    }
+    for c in db.custom { if c.id == id { return custom_exercise(c) } }
+    Exercise { id: id.clone(), name: id.replace("_", " "), part: "Other" }
+}
+
+pub fn ex_name(db: Db, id: str) -> str { exercise(db, id).name }
+
+/// The how-to steps of a bundled exercise (none for yours).
+pub fn howto(id: str) -> Vec<str> {
+    let head = "${id}|"
+    for i in 0..LIB_COUNT {
+        if LIB_ROWS[i].starts_with(head) {
+            let out = Vec.new<str>()
+            for s in LIB_HOWTO[i].split("\n") { if s.trim() != "" { out.push(s.trim()) } }
+            return out
+        }
+    }
+    Vec.new<str>()
+}
+
+/// The bundled photo of an exercise ("" for yours).
+pub fn photo(ex: Exercise) -> str { if ex.custom || ex.id == "" { "" } else { "asset:/img/${ex.id}.jpg" } }
+
+/// A bodyweight exercise: no load to add (it progresses in reps).
+pub fn bodyweight(ex: Exercise) -> bool { ex.equip == "Bodyweight" || ex.equip == "None" }
+
+fn equip_group(e: str) -> str {
+    if e == "Barbell" || e == "EZ bar" { return "Barbell" }
+    if e == "Dumbbell" || e == "Kettlebell" { return "Dumbbell" }
+    if e == "Bodyweight" || e == "None" { return "Bodyweight" }
+    if e == "Machine" { return "Machine" }
+    if e == "Cable" { return "Cable" }
+    "Other"
+}
+
+/// The exercises that match a search (words of the name, any order), a body part (PARTS index, 0 all) and
+/// equipment (EQUIPS index, 0 any). Without a search: the popular ones first.
+pub fn search(db: Db, query: str, part: i64, equip: i64) -> Vec<Exercise> {
+    let q = words_of(query)
+    let found = Vec.new<Exercise>()
+    for ex in library(db) {
+        if part > 0 && part < 8 && ex.part != PARTS[part.to_u64()] { continue }
+        if equip > 0 && equip < 7 && equip_group(ex.equip) != EQUIPS[equip.to_u64()] { continue }
+        let name = ex.name.lower()
+        let all = true
+        for w in q { if !name.contains(w) { all = false } }
+        if all { found.push(ex.clone()) }
+    }
+    if q.len() > 0 { return found }
+    // popular first (by rank), then the rest as they are (alphabetical), yours last
+    let out = Vec.new<Exercise>()
+    for ex in found {
+        if ex.rank <= 0 { continue }
+        let at = out.len()
+        for k in 0..out.len() { if ex.rank < out[k].rank { at = k; break } }
+        let _ = try out.insert(at, ex.clone())
+    }
+    for ex in found { if ex.rank <= 0 { out.push(ex.clone()) } }
+    out
+}
+
+fn words_of(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for w in s.lower().replace(",", " ").replace("-", " ").split(" ") { if w.trim() != "" { out.push(w.trim()) } }
+    out
+}
+
+/// A new exercise of your own; its id.
+pub fn Db.add_custom(mut db: Db, name: str, part: str, equip: str, kind: str) -> str {
+    let id = "my_${db.next_id}"
+    db.next_id = db.next_id + 1
+    db.custom.push(Custom { id: id.clone(), name: name.trim(), part: part.clone(), equip: equip.clone(), kind: kind.clone() })
+    id
+}
+
+// ---------------------------------------------------------------------------------------------- routines
+
+pub fn Db.routine_at(db: Db, id: i64) -> i64 {
+    for i in 0..db.routines.len() { if db.routines[i].id == id { return i.to_i64() } }
+    -1
+}
+
+pub fn Db.routine_name(db: Db, id: i64) -> str {
+    let i = db.routine_at(id)
+    if i < 0 { "" } else { db.routines[i.to_u64()].name.clone() }
+}
+
+/// A new routine (its id).
+pub fn Db.add_routine(mut db: Db, name: str, rule: str) -> i64 {
+    let id = db.next_id
+    db.next_id = db.next_id + 1
+    db.routines.push(Routine { id, name: name.clone(), rule: rule.clone() })
+    id
+}
+
+/// Removes a routine and takes it off the week plan.
+pub fn Db.remove_routine(mut db: Db, id: i64) {
+    let kept = Vec.new<Routine>()
+    for r in db.routines { if r.id != id { kept.push(r.clone()) } }
+    db.routines = kept
+    for d in 0..7u64 { if db.week[d] == id { db.week[d] = 0 } }
+}
+
+/// Adds an exercise to a routine with a plan that fits its kind.
+pub fn Db.add_item(mut db: Db, rid: i64, ex_id: str) {
+    let i = db.routine_at(rid)
+    if i < 0 { return }
+    let ex = exercise(db, ex_id)
+    let it = Item { ex: ex_id.clone(), kind: ex.kind.clone(), rest: db.prefs.rest }
+    if ex.kind == "timed" { it.secs = 30; it.reps_min = 0; it.reps_max = 0 }
+    if ex.kind == "cardio" { it.secs = 1200; it.sets = 1; it.reps_min = 0; it.reps_max = 0; it.rest = 0 }
+    if ex.kind == "reps" && ex.mech == "isolation" { it.reps_min = 8; it.reps_max = 12; it.rest = 90 }
+    db.routines[i.to_u64()].items.push(it)
+}
+
+/// Moves item `k` of a routine one up (`by` -1) or down (1).
+pub fn Db.move_item(mut db: Db, rid: i64, k: i64, by: i64) {
+    let i = db.routine_at(rid)
+    if i < 0 { return }
+    let n = db.routines[i.to_u64()].items.len().to_i64()
+    let j = k + by
+    if k < 0 || k >= n || j < 0 || j >= n { return }
+    let a = db.routines[i.to_u64()].items[k.to_u64()].clone()
+    db.routines[i.to_u64()].items[k.to_u64()] = db.routines[i.to_u64()].items[j.to_u64()].clone()
+    db.routines[i.to_u64()].items[j.to_u64()] = a
+}
+
+pub fn Db.remove_item(mut db: Db, rid: i64, k: i64) {
+    let i = db.routine_at(rid)
+    if i < 0 { return }
+    let kept = Vec.new<Item>()
+    let items = db.routines[i.to_u64()].items.clone()
+    for j in 0..items.len() { if j.to_i64() != k { kept.push(items[j].clone()) } }
+    db.routines[i.to_u64()].items = kept
+}
+
+/// Minutes a routine takes, roughly (45 s a set unless timed, plus the rests), in steps of 5.
+pub fn minutes_of(r: Routine) -> i64 {
+    let t: i64 = 0
+    for it in r.items {
+        if it.kind == "cardio" { t = t + (if it.secs > 0 { it.secs } else { 1200 }); continue }
+        let work = if it.secs > 0 { it.secs } else { 45 }
+        t = t + it.sets * (work + it.rest)
+    }
+    let m = (t + 150) / 300 * 5
+    if m < 5 { 5 } else { m }
+}
+
+/// "3 × 5", "3 × 8–12", "3 × 30 s", "20 min".
+pub fn plan_text(it: Item) -> str {
+    if it.kind == "cardio" { return "${(if it.secs > 0 { it.secs } else { 1200 }) / 60} min" }
+    if it.kind == "timed" { return "${it.sets} × ${it.secs} s" }
+    if it.reps_max > it.reps_min { "${it.sets} × ${it.reps_min}–${it.reps_max}" } else { "${it.sets} × ${it.reps_min}" }
+}
+
+pub fn rule_name(rule: str) -> str {
+    if rule == "greyskull" { return "Greyskull LP" }
+    if rule == "double" { return "Double progression" }
+    if rule == "manual" { return "Manual" }
+    if rule == "add_time" { return "Add time" }
+    "Linear"
+}
+
+pub fn rule_help(rule: str) -> str {
+    if rule == "greyskull" { return "The last set as many reps as you can. Hit all reps: +1 step (+2 at 10 reps on the last set). A miss resets the load by 10 %." }
+    if rule == "double" { return "Reps climb inside the range; when every set reaches the top, the load goes up a step and reps start again." }
+    if rule == "manual" { return "Same as last time: you change the weights yourself." }
+    "Hit all reps: +1 step next time. Missed reps: the same weight. Three misses in a row at one load: 10 % less."
+}
+
+// ---------------------------------------------------------------------------------------------- workouts
+
+/// The workout in progress (index), -1 none.
+pub fn Db.active(db: Db) -> i64 {
+    for i in 0..db.workouts.len() { if db.workouts[i].status == "active" { return i.to_i64() } }
+    -1
+}
+
+pub fn Db.workout_at(db: Db, id: i64) -> i64 {
+    for i in 0..db.workouts.len() { if db.workouts[i].id == id { return i.to_i64() } }
+    -1
+}
+
+/// Done sets of an exercise in the finished workouts before workout `before` (0: all), most recent workout first:
+/// one Vec a workout.
+pub fn history_of(db: Db, ex: str, before: i64) -> Vec<Vec<SetRow>> {
+    let out = Vec.new<Vec<SetRow>>()
+    let order = done_order(db)
+    for wi in order {
+        let w = db.workouts[wi].clone()
+        if w.id == before { continue }
+        if before > 0 {
+            let bi = db.workout_at(before)
+            if bi >= 0 && w.began >= db.workouts[bi.to_u64()].began { continue }
+        }
+        let sets = Vec.new<SetRow>()
+        for s in w.sets { if s.ex == ex && s.done { sets.push(s.clone()) } }
+        if sets.len() > 0 { out.push(sets) }
+    }
+    out
+}
+
+/// Indexes of the finished workouts, the most recent first.
+pub fn done_order(db: Db) -> Vec<u64> {
+    let out = Vec.new<u64>()
+    for i in 0..db.workouts.len() {
+        if db.workouts[i].status != "done" { continue }
+        let at = out.len()
+        for k in 0..out.len() { if db.workouts[i].began > db.workouts[out[k]].began { at = k; break } }
+        let _ = try out.insert(at, i)
+    }
+    out
+}
+
+/// Starts a workout of routine `rid` (0: an empty one) at `now` (local seconds): its sets planned by the
+/// progression engine. Returns its index in db.workouts. A workout already in progress is returned instead.
+pub fn Db.start_workout(mut db: Db, rid: i64, now: i64, bw: f64) -> i64 {
+    let a = db.active()
+    if a >= 0 { return a }
+    let w = Workout { id: db.next_id, routine: rid, day: day_of_secs(now), began: now, bw }
+    db.next_id = db.next_id + 1
+    let ri = db.routine_at(rid)
+    if ri >= 0 {
+        let r = db.routines[ri.to_u64()].clone()
+        w.name = r.name.clone()
+        let pos: i64 = 0
+        for it in r.items {
+            let ex = exercise(db, it.ex)
+            let t = next_target(it, history_of(db, it.ex, 0), db.prefs.unit, r.rule, bodyweight(ex))
+            w.why.push(t.why.clone())
+            for k in 0..t.sets {
+                let reps = if k < t.reps.len().to_i64() { t.reps[k.to_u64()] } else { 0 }
+                w.sets.push(SetRow { ex: it.ex.clone(), pos, kind: it.kind.clone(), kg: t.kg, reps, secs: t.secs, tkg: t.kg,
+                                     treps: reps, tsecs: t.secs, rest: it.rest, amrap: t.amrap && k == t.sets - 1 })
+            }
+            pos = pos + 1
+        }
+    } else {
+        w.name = "Workout"
+    }
+    db.workouts.push(w)
+    (db.workouts.len() - 1).to_i64()
+}
+
+/// The positions of a workout's exercises, in order, with each one's exercise id.
+pub fn positions(w: Workout) -> Vec<str> {
+    let out = Vec.new<str>()
+    for s in w.sets {
+        while out.len().to_i64() <= s.pos { out.push("") }
+        if out[s.pos.to_u64()] == "" { out[s.pos.to_u64()] = s.ex.clone() }
+    }
+    out
+}
+
+/// The indexes of the sets of position `pos`.
+pub fn sets_at(w: Workout, pos: i64) -> Vec<u64> {
+    let out = Vec.new<u64>()
+    for i in 0..w.sets.len() { if w.sets[i].pos == pos { out.push(i) } }
+    out
+}
+
+/// Logs set `si` of workout `wi` (done, with what was lifted) and starts the rest after it.
+pub fn Db.log_set(mut db: Db, wi: u64, si: u64, now: i64) {
+    if wi >= db.workouts.len() || si >= db.workouts[wi].sets.len() { return }
+    db.workouts[wi].sets[si].done = true
+    let rest = db.workouts[wi].sets[si].rest
+    if rest > 0 {
+        db.workouts[wi].rest_end = now + rest
+        db.workouts[wi].rest_len = rest
+    }
+    // the next exercise when this one is all done
+    let pos = db.workouts[wi].sets[si].pos
+    let all = true
+    for k in sets_at(db.workouts[wi], pos) { if !db.workouts[wi].sets[k].done { all = false } }
+    let n = positions(db.workouts[wi]).len().to_i64()
+    if all && pos + 1 < n { db.workouts[wi].cur = pos + 1 }
+}
+
+pub fn Db.unlog_set(mut db: Db, wi: u64, si: u64) {
+    if wi >= db.workouts.len() || si >= db.workouts[wi].sets.len() { return }
+    db.workouts[wi].sets[si].done = false
+}
+
+/// One more set of position `pos`, like its last one.
+pub fn Db.add_set(mut db: Db, wi: u64, pos: i64) {
+    if wi >= db.workouts.len() { return }
+    let at = sets_at(db.workouts[wi], pos)
+    if at.len() == 0 { return }
+    let last = db.workouts[wi].sets[at[at.len() - 1]].clone()
+    let s = last.clone()
+    s.done = false
+    s.amrap = false
+    let _ = try db.workouts[wi].sets.insert(at[at.len() - 1] + 1, s)
+}
+
+/// Removes set `si` (the last set of an exercise stays: remove the exercise instead).
+pub fn Db.remove_set(mut db: Db, wi: u64, si: u64) {
+    if wi >= db.workouts.len() || si >= db.workouts[wi].sets.len() { return }
+    let pos = db.workouts[wi].sets[si].pos
+    if sets_at(db.workouts[wi], pos).len() <= 1 { return }
+    let kept = Vec.new<SetRow>()
+    for k in 0..db.workouts[wi].sets.len() { if k != si { kept.push(db.workouts[wi].sets[k].clone()) } }
+    db.workouts[wi].sets = kept
+}
+
+/// Adds an exercise at the end of a workout: its sets planned like a routine's item would be.
+pub fn Db.add_exercise(mut db: Db, wi: u64, ex_id: str) {
+    if wi >= db.workouts.len() { return }
+    let ex = exercise(db, ex_id)
+    let it = Item { ex: ex_id.clone(), kind: ex.kind.clone(), rest: db.prefs.rest }
+    if ex.kind == "timed" { it.secs = 30 }
+    if ex.kind == "cardio" { it.secs = 1200; it.sets = 1; it.rest = 0 }
+    let t = next_target(it, history_of(db, ex_id, 0), db.prefs.unit, "linear", bodyweight(ex))
+    let pos = positions(db.workouts[wi]).len().to_i64()
+    db.workouts[wi].why.push(t.why.clone())
+    for k in 0..t.sets {
+        let reps = if k < t.reps.len().to_i64() { t.reps[k.to_u64()] } else { 0 }
+        db.workouts[wi].sets.push(SetRow { ex: ex_id.clone(), pos, kind: it.kind.clone(), kg: t.kg, reps, secs: t.secs, tkg: t.kg,
+                                           treps: reps, tsecs: t.secs, rest: it.rest })
+    }
+    db.workouts[wi].cur = pos
+}
+
+/// Removes position `pos` of a workout (the later ones move up).
+pub fn Db.remove_exercise(mut db: Db, wi: u64, pos: i64) {
+    if wi >= db.workouts.len() { return }
+    let kept = Vec.new<SetRow>()
+    for s in db.workouts[wi].sets {
+        if s.pos == pos { continue }
+        let t = s.clone()
+        if t.pos > pos { t.pos = t.pos - 1 }
+        kept.push(t)
+    }
+    db.workouts[wi].sets = kept
+    let why = Vec.new<str>()
+    for k in 0..db.workouts[wi].why.len() { if k.to_i64() != pos { why.push(db.workouts[wi].why[k].clone()) } }
+    db.workouts[wi].why = why
+    if db.workouts[wi].cur >= pos && db.workouts[wi].cur > 0 { db.workouts[wi].cur = db.workouts[wi].cur - 1 }
+}
+
+/// What a finished workout did.
+@derive(std.Json)
+pub struct Summary {
+    id: i64 = 0
+    name: str = ""
+    secs: i64 = 0
+    sets: i64 = 0
+    volume: f64 = 0.0
+    prs: Vec<Record> = Vec.new<Record>()
+}
+
+/// Finishes the workout in progress at `now`: unlogged sets are dropped, the body weight of the day is kept.
+pub fn Db.finish(mut db: Db, wi: u64, now: i64) -> Summary {
+    if wi >= db.workouts.len() { return Summary {} }
+    let kept = Vec.new<SetRow>()
+    for s in db.workouts[wi].sets { if s.done { kept.push(s.clone()) } }
+    db.workouts[wi].sets = kept
+    db.workouts[wi].status = "done"
+    db.workouts[wi].ended = if now > db.workouts[wi].began { now } else { db.workouts[wi].began }
+    db.workouts[wi].rest_end = 0
+    let w = db.workouts[wi].clone()
+    if w.bw > 0.0 { db.log_weight(w.day, w.bw) }
+    Summary { id: w.id, name: w.name.clone(), secs: w.ended - w.began, sets: w.sets.len().to_i64(), volume: volume(w.sets), prs: new_records(db, w) }
+}
+
+/// Drops the workout in progress.
+pub fn Db.discard(mut db: Db, wi: u64) { db.remove_workout(db.workouts[wi].id) }
+
+pub fn Db.remove_workout(mut db: Db, id: i64) {
+    let kept = Vec.new<Workout>()
+    for w in db.workouts { if w.id != id { kept.push(w.clone()) } }
+    db.workouts = kept
+}
+
+/// Tonnage of the done sets (kg × reps).
+pub fn volume(sets: Vec<SetRow>) -> f64 {
+    let v = 0.0
+    for s in sets { if s.done { v = v + s.kg * s.reps.to_f64() } }
+    v
+}
+
+// ---------------------------------------------------------------------------------------------- body
+
+/// Keeps the body weight of a day (one measurement a day: the day's is updated).
+pub fn Db.log_weight(mut db: Db, day: i64, kg: f64) {
+    for i in 0..db.body.len() {
+        if db.body[i].day == day { db.body[i].kg = kg; return }
+    }
+    db.add_measure(Measure { day, kg })
+}
+
+/// Keeps a day's measurements (in day order; the day's are replaced, a 0 keeps what was there).
+pub fn Db.add_measure(mut db: Db, m: Measure) {
+    for i in 0..db.body.len() {
+        if db.body[i].day == m.day {
+            let o = db.body[i].clone()
+            db.body[i] = Measure { day: m.day, kg: if m.kg > 0.0 { m.kg } else { o.kg }, waist: if m.waist > 0.0 { m.waist } else { o.waist },
+                                   chest: if m.chest > 0.0 { m.chest } else { o.chest }, arm: if m.arm > 0.0 { m.arm } else { o.arm },
+                                   thigh: if m.thigh > 0.0 { m.thigh } else { o.thigh }, fat: if m.fat > 0.0 { m.fat } else { o.fat } }
+            return
+        }
+    }
+    let at = db.body.len()
+    for i in 0..db.body.len() { if db.body[i].day > m.day { at = i; break } }
+    let _ = try db.body.insert(at, m.clone())
+}
+
+pub fn Db.remove_measure(mut db: Db, day: i64) {
+    let kept = Vec.new<Measure>()
+    for m in db.body { if m.day != day { kept.push(m.clone()) } }
+    db.body = kept
+}
+
+/// The latest body weight (0: none) and its day.
+pub fn latest_weight(db: Db) -> Measure {
+    let i = db.body.len()
+    while i > 0 {
+        i = i - 1
+        if db.body[i].kg > 0.0 { return db.body[i].clone() }
+    }
+    Measure {}
+}
+
+/// Body weights since day `from` (kg), oldest first.
+pub fn weights_since(db: Db, from: i64) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    for m in db.body { if m.day >= from && m.kg > 0.0 { out.push(m.kg) } }
+    out
+}
+
+/// The body weight closest before or on `day` (0: none).
+pub fn weight_on(db: Db, day: i64) -> f64 {
+    let kg = 0.0
+    for m in db.body { if m.day <= day && m.kg > 0.0 { kg = m.kg } }
+    kg
+}

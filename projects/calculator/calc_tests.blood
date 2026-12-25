@@ -1,0 +1,278 @@
+namespace calculator
+
+// The calculator's rules (calc.blood). Keys: Calc.keys("2+3*4=") types them; "C" is C, "<" ⌫, "n" ±.
+
+fn typed(keys: str) -> Calc {
+    let c = Calc {}
+    c.keys(keys)
+    c
+}
+
+test "numbers are written without float junk, grouped, scientific when huge or tiny" {
+    assert number_text(0.1 + 0.2) == "0.3"
+    assert number_text(1.0 / 3.0) == "0.333333333333333"
+    assert number_text(2.0 / 3.0) == "0.666666666666667"
+    assert number_text(-2.5) == "-2.5"
+    assert number_text(42.0) == "42"
+    assert number_text(100.0) == "100"
+    assert number_text(0.001) == "0.001"
+    assert number_text(123456789012345.0) == "123456789012345"
+    assert number_text(1e15) == "1e15"
+    assert number_text(1.5e20) == "1.5e20"
+    assert number_text(-2.25e-12) == "-2.25e-12"
+    assert number_text(0.000000001) == "0.000000001"
+    assert number_text(9.9999999999999999) == "10"
+    assert show_number(1234567.5) == "1,234,567.5"
+    assert show_number(-1000.0) == "-1,000"
+    assert show_number(999.0) == "999"
+    assert grouped("1234.50") == "1,234.50"
+    assert grouped("0.") == "0."
+}
+
+test "pasted text is read as a number" {
+    assert (parse_number(" 1,234.5 ") ?? 0.0) == 1234.5
+    assert (parse_number("-12") ?? 0.0) == -12.0
+    assert (parse_number("2e3") ?? 0.0) == 2000.0
+    assert parse_number("abc").is_none()
+    assert parse_number("").is_none()
+}
+
+test "operator precedence: 2 + 3 × 4 = 14" {
+    let c = typed("2+3*4=")
+    assert c.display() == "14"
+    assert c.expression() == "2 + 3 × 4 ="
+    assert typed("10-4/2=").display() == "8"
+    assert typed("2^3^2=").display() == "512"
+    assert typed("2*3^2=").display() == "18"
+}
+
+test "the result line shows the expression so far" {
+    let c = typed("2+3*")
+    assert c.display() == "5"
+    assert c.expression() == "2 + 3 ×"
+    c.keys("4")
+    assert c.display() == "4"
+}
+
+test "chained operations and a replaced operator" {
+    assert typed("1+2+3+4=").display() == "10"
+    let c = typed("5+*2=")
+    assert c.display() == "10"
+    assert c.expression() == "5 × 2 ="
+}
+
+test "after = an operator goes on from the result, a digit starts over" {
+    let c = typed("2+3=")
+    c.keys("*4=")
+    assert c.display() == "20"
+    c.keys("7")
+    assert c.display() == "7"
+    assert c.expression() == ""
+}
+
+test "repeated = repeats the last operation" {
+    let c = typed("2+3=")
+    assert c.display() == "5"
+    c.keys("=")
+    assert c.display() == "8"
+    c.keys("=")
+    assert c.display() == "11"
+    assert c.expression() == "8 + 3 ="
+    let m = typed("2*5==")
+    assert m.display() == "50"
+}
+
+test "5 + = uses the number on the result line" {
+    assert typed("5+=").display() == "10"
+}
+
+test "percent like a phone calculator" {
+    assert typed("50+10%=").display() == "55"
+    assert typed("50-10%=").display() == "45"
+    assert typed("50*10%=").display() == "5"
+    assert typed("10%").display() == "0.1"
+    let c = typed("200+10%")
+    assert c.display() == "20"
+}
+
+test "plus/minus" {
+    assert typed("5n").display() == "-5"
+    assert typed("5nn").display() == "5"
+    assert typed("3+5n=").display() == "-2"
+    let c = typed("2+3=")
+    c.keys("n")
+    assert c.display() == "-5"
+    c.keys("+1=")
+    assert c.display() == "-4"
+}
+
+test "decimal point rules" {
+    assert typed(".5").display() == "0.5"
+    assert typed("1.2.3").display() == "1.23"
+    assert typed("0.1+0.2=").display() == "0.3"
+    assert typed("1.").display() == "1."
+    assert typed("007").display() == "7"
+    assert typed("3=.").display() == "0."
+}
+
+test "backspace" {
+    assert typed("123<").display() == "12"
+    assert typed("1<").display() == "0"
+    let c = typed("12+")
+    c.keys("<")
+    assert c.expression() == ""
+    assert c.display() == "12"
+    c.keys("3")
+    assert c.display() == "123"
+    let d = typed("2+3=")
+    d.keys("<")
+    assert d.display() == "5"
+    assert d.expression() == ""
+}
+
+test "C clears the number, AC everything" {
+    let c = typed("12+34")
+    assert c.clear_caption() == "C"
+    c.keys("C")
+    assert c.display() == "12"
+    assert c.expression() == "12 +"
+    assert c.clear_caption() == "AC"
+    c.keys("5=")
+    assert c.display() == "17"
+    c.keys("C")
+    assert c.display() == "0"
+    assert c.expression() == ""
+}
+
+test "divide by zero shows an error and recovers" {
+    let c = typed("5/0=")
+    assert c.display() == ERR_DIV0
+    assert c.expression() == "5 ÷ 0 ="
+    c.keys("+")
+    assert c.display() == ERR_DIV0
+    c.keys("7")
+    assert c.display() == "7"
+    c.keys("+1=")
+    assert c.display() == "8"
+    let d = typed("5/0+")
+    assert d.display() == ERR_DIV0
+    d.keys("C")
+    assert d.display() == "0"
+    assert typed("0/0=").display() == ERR_INVALID
+}
+
+test "large and small numbers" {
+    assert typed("99999999*99999999=").display() == "9,999,999,800,000,000"
+        || typed("99999999*99999999=").display() == "9.9999998e15"
+    assert typed("1/3=").display() == "0.333333333333333"
+    assert typed("1/1000000000000=").display() == "1e-12"
+    assert typed("123456789*1000=").display() == "123,456,789,000"
+    assert typed("1234567890123456789").display() == "123,456,789,012,345"
+    let big = typed("10^400=")
+    assert big.display() == ERR_OVERFLOW
+}
+
+test "parentheses" {
+    assert typed("(2+3)*4=").display() == "20"
+    assert typed("2*(3+4=").display() == "14"
+    assert typed("2(3+4)=").display() == "14"
+    let c = typed("(1+2)")
+    assert c.display() == "3"
+    assert typed("(2+3)4=").display() == "20"
+}
+
+test "scientific functions" {
+    let c = Calc {}
+    c.keys("30")
+    c.function("sin")
+    assert c.display() == "0.5"
+    assert c.expression() == "sin(30)"
+    c.keys("+1=")
+    assert c.display() == "1.5"
+    assert c.expression() == "sin(30) + 1 ="
+    assert function("cos", 60.0, true).v == 0.5 || number_text(function("cos", 60.0, true).v) == "0.5"
+    assert number_text(function("sin", 180.0, true).v) == "0"
+    assert function("tan", 90.0, true).err == ERR_INVALID
+    assert number_text(function("tan", 45.0, true).v) == "1"
+    assert number_text(function("sin", PI / 2.0, false).v) == "1"
+    assert number_text(function("ln", EULER, false).v) == "1"
+    assert function("log", 1000.0, false).v == 3.0
+    assert function("ln", 0.0, false).err == ERR_INVALID
+    assert function("sqrt", 16.0, false).v == 4.0
+    assert function("sqrt", -1.0, false).err == ERR_INVALID
+    assert function("sqr", 12.0, false).v == 144.0
+    assert function("inv", 4.0, false).v == 0.25
+    assert function("inv", 0.0, false).err == ERR_DIV0
+    assert function("fact", 5.0, false).v == 120.0
+    assert function("fact", 2.5, false).err == ERR_INVALID
+    let s = Calc {}
+    s.keys("9")
+    s.function("sqrt")
+    s.function("sqr")
+    assert s.display() == "9"
+    assert s.expression() == "(√(9))²"
+}
+
+test "pi, e and powers" {
+    let c = Calc {}
+    c.put(PI, "π")
+    assert c.display() == "3.14159265358979"
+    c.keys("*2=")
+    assert c.expression() == "π × 2 ="
+    assert typed("2^10=").display() == "1,024"
+}
+
+test "memory keys" {
+    let c = typed("5")
+    c.memory_add()
+    c.keys("C3")
+    c.memory_add()
+    c.keys("C2")
+    c.memory_subtract()
+    assert c.has_memory
+    c.keys("C")
+    c.memory_recall()
+    assert c.display() == "6"
+    c.keys("+1=")
+    assert c.display() == "7"
+    c.memory_clear()
+    assert !c.has_memory
+}
+
+test "history: newest first, reused, kept in a file" {
+    let c = typed("2+3=4*5=")
+    assert c.history.len() == 2
+    assert c.history_lines() == "4 × 5 = 20\n2 + 3 = 5"
+    c.keys("C")
+    c.use_history(1)
+    assert c.display() == "5"
+    c.keys("+1=")
+    assert c.display() == "6"
+    let d = Calc {}
+    d.load_history(c.history_file())
+    assert d.history.len() == 3
+    assert d.history_lines() == c.history_lines()
+    d.clear_history()
+    assert d.history_lines() == ""
+}
+
+test "paste" {
+    let c = Calc {}
+    assert c.paste("1,234.5")
+    assert c.display() == "1,234.5"
+    assert !c.paste("hello")
+    c.keys("*2=")
+    assert c.display() == "2,469"
+}
+
+test "keyboard names" {
+    let c = Calc {}
+    assert c.key("Enter")
+    assert !c.key("q")
+    c.keys("7")
+    assert c.key("Backspace")
+    assert c.display() == "0"
+    c.keys("9")
+    assert c.key("Escape")
+    assert c.display() == "0"
+}

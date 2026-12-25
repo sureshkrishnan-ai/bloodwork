@@ -1,0 +1,1338 @@
+{
+  "name": "MainForm",
+  "caption": "Bloodcell OS installer",
+  "kind": "Tui",
+  "size": [
+    900,
+    560
+  ],
+  "children": [
+    {
+      "type": "TuiStatusBar",
+      "name": "header",
+      "bounds": [
+        0,
+        0,
+        900,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right"
+      ],
+      "props": {
+        "panels": "Bloodcell OS installer|Step 1 of 9: Language"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiTabs",
+      "name": "wiz",
+      "bounds": [
+        20,
+        40,
+        860,
+        440
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "style": "Wizard",
+        "active_page": 0
+      },
+      "events": {},
+      "children": [
+        {
+          "type": "TuiTabSheet",
+          "name": "pgLang",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Language"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblLangHelp",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Welcome! Choose the language of the installer and of the new system."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiListBox",
+              "name": "lbLang",
+              "bounds": [
+                0,
+                40,
+                360,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Language",
+                "items": "English\nDeutsch\nEspañol\nFrançais\nItaliano\nPortuguês\nதமிழ்\nहिन्दी\n日本語\n中文"
+              },
+              "events": {
+                "on_select": "lbLang_select"
+              }
+            },
+            {
+              "type": "TuiMarkdown",
+              "name": "mdWelcome",
+              "bounds": [
+                380,
+                40,
+                460,
+                280
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "About",
+                "text": "# Bloodcell OS 1.0\n\nThis installer is a **Bloodwork** sample: one terminal form with a page per step.\n\n- Tab / Shift+Tab move between fields\n- Enter presses **Next**\n- Esc quits\n\nNothing is written to your disks: it is a *dry run*."
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgKeys",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Keyboard"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblKeysHelp",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Pick the keyboard layout, then try it in the field below."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiListBox",
+              "name": "lbLayout",
+              "bounds": [
+                0,
+                40,
+                360,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Layout",
+                "items": "English (US)\nEnglish (UK)\nGerman\nFrench\nSpanish\nTamil\nHindi\nJapanese"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiListBox",
+              "name": "lbVariant",
+              "bounds": [
+                380,
+                40,
+                360,
+                240
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Variant",
+                "items": "Default\nDvorak\nColemak\nInternational (dead keys)"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtTry",
+              "bounds": [
+                0,
+                300,
+                500,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "Type here to test your keyboard"
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgNet",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Network"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblNetHelp",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Configure at least one interface this server can use to talk to other machines."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiTable",
+              "name": "tblIf",
+              "bounds": [
+                0,
+                40,
+                500,
+                100
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Interfaces",
+                "columns": "Name:8|State:14|Address:18",
+                "rows": "eth0|connected|192.168.1.23/24\nwlan0|disconnected|-"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiRadioGroup",
+              "name": "rgNet",
+              "bounds": [
+                520,
+                40,
+                320,
+                100
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "IPv4",
+                "items": "Automatic (DHCP)\nManual\nDisabled"
+              },
+              "events": {
+                "on_change": "rgNet_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblAddr",
+              "bounds": [
+                0,
+                160,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Address"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtAddr",
+              "bounds": [
+                140,
+                160,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "192.168.1.50/24",
+                "enabled": false
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblGw",
+              "bounds": [
+                0,
+                200,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Gateway"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtGw",
+              "bounds": [
+                140,
+                200,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "192.168.1.1",
+                "enabled": false
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblDns",
+              "bounds": [
+                0,
+                240,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "DNS"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtDns",
+              "bounds": [
+                140,
+                240,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "1.1.1.1, 9.9.9.9",
+                "enabled": false
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCollapsible",
+              "name": "colProxy",
+              "bounds": [
+                0,
+                280,
+                600,
+                80
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Proxy",
+                "open": false
+              },
+              "events": {},
+              "children": [
+                {
+                  "type": "TuiLabel",
+                  "name": "lblProxy",
+                  "bounds": [
+                    0,
+                    0,
+                    120,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "caption": "Address"
+                  },
+                  "events": {}
+                },
+                {
+                  "type": "TuiEdit",
+                  "name": "edtProxy",
+                  "bounds": [
+                    140,
+                    0,
+                    400,
+                    20
+                  ],
+                  "anchors": [
+                    "Left",
+                    "Top"
+                  ],
+                  "props": {
+                    "placeholder": "http://[[user][:pass]@]host[:port]/"
+                  },
+                  "events": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgDisk",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Storage"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblDiskHelp",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Guided storage configuration (dry run: nothing is written)."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiRadioGroup",
+              "name": "rgLayout",
+              "bounds": [
+                0,
+                40,
+                400,
+                80
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Layout",
+                "items": "Use an entire disk\nCustom storage layout"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiTable",
+              "name": "tblDisks",
+              "bounds": [
+                0,
+                140,
+                700,
+                120
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Disk",
+                "columns": "Device:14|Size:9|Model:26",
+                "rows": "/dev/nvme0n1|1 TB|WD Black SN850\n/dev/sda|500 GB|Samsung SSD 870 EVO\n/dev/sdb|64 GB|USB stick"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCheckBox",
+              "name": "chkLvm",
+              "bounds": [
+                0,
+                280,
+                500,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Set this disk up as an LVM group",
+                "checked": true
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCheckBox",
+              "name": "chkLuks",
+              "bounds": [
+                20,
+                300,
+                500,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Encrypt the LVM group with LUKS"
+              },
+              "events": {
+                "on_change": "chkLuks_change"
+              }
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblLuks",
+              "bounds": [
+                40,
+                340,
+                120,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Passphrase",
+                "visible": false
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtLuks",
+              "bounds": [
+                180,
+                340,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "password": true,
+                "visible": false
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgUser",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Profile"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblUserHelp",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Enter the name and password you will use to log in."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblName",
+              "bounds": [
+                0,
+                40,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Your name"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtName",
+              "bounds": [
+                200,
+                40,
+                340,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "Ada Lovelace"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblHost",
+              "bounds": [
+                0,
+                80,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Server name"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtHost",
+              "bounds": [
+                200,
+                80,
+                340,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "text": "bloodcell"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblUser",
+              "bounds": [
+                0,
+                120,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Username"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtUser",
+              "bounds": [
+                200,
+                120,
+                340,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "ada"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblPw",
+              "bounds": [
+                0,
+                160,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Password"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtPw",
+              "bounds": [
+                200,
+                160,
+                340,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "password": true
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblPw2",
+              "bounds": [
+                0,
+                200,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Confirm password"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtPw2",
+              "bounds": [
+                200,
+                200,
+                340,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "password": true
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblUserErr",
+              "bounds": [
+                0,
+                240,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "",
+                "color": "#f85149"
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgSsh",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "SSH"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblSshHelp",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "You can install the OpenSSH server to allow secure remote access."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCheckBox",
+              "name": "chkSsh",
+              "bounds": [
+                0,
+                40,
+                400,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Install OpenSSH server",
+                "checked": true
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiCheckBox",
+              "name": "chkSshPw",
+              "bounds": [
+                0,
+                60,
+                400,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Allow password authentication over SSH"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblImport",
+              "bounds": [
+                0,
+                100,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Import SSH keys"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiComboBox",
+              "name": "cbImport",
+              "bounds": [
+                200,
+                100,
+                200,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "items": "No\nfrom GitHub\nfrom Launchpad",
+                "item_index": 0
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblGh",
+              "bounds": [
+                0,
+                140,
+                180,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Username"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiEdit",
+              "name": "edtGh",
+              "bounds": [
+                200,
+                140,
+                300,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "placeholder": "your GitHub name"
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgSummary",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Summary"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiMarkdown",
+              "name": "mdSummary",
+              "bounds": [
+                0,
+                0,
+                860,
+                420
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Ready to install",
+                "text": "(filled in by the code)"
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgInstall",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Installing"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiLabel",
+              "name": "lblStep",
+              "bounds": [
+                0,
+                0,
+                800,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Installing the system…",
+                "bold": true
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiGauge",
+              "name": "gInstall",
+              "bounds": [
+                0,
+                40,
+                860,
+                60
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Progress",
+                "position": 0
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiSpinner",
+              "name": "spin",
+              "bounds": [
+                0,
+                120,
+                400,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Working…"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLog",
+              "name": "logInstall",
+              "bounds": [
+                0,
+                160,
+                860,
+                260
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "title": "Full log",
+                "show_time": true
+              },
+              "events": {}
+            }
+          ]
+        },
+        {
+          "type": "TuiTabSheet",
+          "name": "pgDone",
+          "bounds": [
+            0,
+            0,
+            100,
+            200
+          ],
+          "anchors": [
+            "Left",
+            "Top"
+          ],
+          "props": {
+            "caption": "Done"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "TuiBigText",
+              "name": "bigDone",
+              "bounds": [
+                20,
+                40,
+                400,
+                100
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "DONE",
+                "size": "Large",
+                "color": "#3fb950"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblDone",
+              "bounds": [
+                20,
+                180,
+                800,
+                40
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "Installation complete. Remove the installation medium, then press Enter to reboot."
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiQrCode",
+              "name": "qrDocs",
+              "bounds": [
+                600,
+                0,
+                250,
+                260
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "text": "https://example.com/docs"
+              },
+              "events": {}
+            },
+            {
+              "type": "TuiLabel",
+              "name": "lblQr",
+              "bounds": [
+                600,
+                280,
+                260,
+                20
+              ],
+              "anchors": [
+                "Left",
+                "Top"
+              ],
+              "props": {
+                "caption": "  Documentation",
+                "color": "#7d8590"
+              },
+              "events": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "TuiButton",
+      "name": "btnBack",
+      "bounds": [
+        540,
+        500,
+        140,
+        20
+      ],
+      "anchors": [
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "caption": "Back",
+        "enabled": false
+      },
+      "events": {
+        "on_click": "btnBack_click"
+      }
+    },
+    {
+      "type": "TuiButton",
+      "name": "btnNext",
+      "bounds": [
+        720,
+        500,
+        140,
+        20
+      ],
+      "anchors": [
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "caption": "Next",
+        "default": true
+      },
+      "events": {
+        "on_click": "btnNext_click"
+      }
+    },
+    {
+      "type": "TuiKeyHelp",
+      "name": "keys",
+      "bounds": [
+        0,
+        540,
+        900,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "keys": "Tab=next field, Enter=Next, Esc=quit"
+      },
+      "events": {}
+    }
+  ],
+  "components": [
+    {
+      "type": "TuiConfirmDialog",
+      "name": "dlgErase",
+      "props": {
+        "title": "Confirm destructive action",
+        "text": "All data on /dev/nvme0n1 will be lost. Continue?",
+        "ok_caption": "Continue",
+        "cancel_caption": "Go back"
+      },
+      "events": {
+        "on_close": "dlgErase_close"
+      }
+    },
+    {
+      "type": "TuiTimer",
+      "name": "tmr",
+      "props": {
+        "interval_ms": 120,
+        "enabled": false
+      },
+      "events": {
+        "on_timer": "tmr_timer"
+      }
+    },
+    {
+      "type": "TuiToast",
+      "name": "toast",
+      "props": {
+        "duration_ms": 2500
+      },
+      "events": {}
+    }
+  ],
+  "events": {
+    "on_key": "form_key"
+  }
+}

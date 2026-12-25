@@ -1,0 +1,641 @@
+namespace gym
+
+// Gym: the app. A phone layout (pages over a bottom tab bar: Today, Workouts, Library, Progress, Profile) and a
+// desktop one (the same pages beside a sidebar). The screens are in screens.blood and pages.blood; what a press
+// does is here (on_event); the logic is gym.blood / engine.blood (pure functions, tested in gym_tests.blood).
+// Data: one JSON file (Ui.watch reads it at the start, Ui.save writes it after each change: the host writes a
+// new file and renames it over the old one).
+
+pub struct Gym {
+    db: Db = Db {}
+    /// the data file was read (nothing is saved over it before)
+    loaded: bool = false
+    /// the data folder ("": the host's folder for the app, Android's files folder)
+    dir: str = ""
+    /// local time, seconds since 1970, and its day
+    now: i64 = 0
+    today: i64 = FALLBACK_DAY
+    /// 0 Today, 1 Workouts, 2 Library, 3 Progress, 4 Profile
+    tab: i64 = 0
+    /// a page over the tab: "" none, session, summary, routine, exercise, workout, measure, custom, pick
+    page: str = ""
+    /// the page Back returns to from an exercise or the picker
+    under: str = ""
+    /// what the picker adds to: "routine" or "session"
+    pick: str = ""
+    ex: str = ""
+    ex_tab: i64 = 0
+    rid: i64 = 0
+    wid: i64 = 0
+    q: str = ""
+    part: i64 = 0
+    equip: i64 = 0
+    lib_all: bool = false
+    /// Progress: 0 one month, 1 three, 2 a year, 3 all
+    range: i64 = 1
+    sum: Summary = Summary {}
+    /// an open sheet: day, start, discard, delete_workout, delete_routine, demo, reset
+    sheet: str = ""
+    sheet_day: i64 = 0
+    /// the measurement and own-exercise forms
+    mk: str = ""
+    mwaist: str = ""
+    mchest: str = ""
+    marm: str = ""
+    mthigh: str = ""
+    mfat: str = ""
+    cname: str = ""
+    cpart: i64 = 0
+    cequip: i64 = 0
+    ckind: i64 = 0
+    /// the welcome page's unit (0 kg, 1 lb)
+    wunit: i64 = 0
+    /// a backup to write once (its path and text)
+    backup_path: str = ""
+    backup: str = ""
+    toast: str = ""
+    toast_age: i64 = 0
+    /// when the toast came up (local seconds)
+    toast_at: i64 = 0
+    /// rests that ended (the haptic stamp) and the rest end already buzzed for
+    buzz: i64 = 0
+    buzzed_for: i64 = 0
+    gen: i64 = 0
+}
+
+pub fn data_path(s: Gym) -> str { if s.dir == "" { "gym.json" } else { "${s.dir}/gym.json" } }
+
+const TAB_BAR_H: f32 = 62.0
+const TAB_NAMES: [str; 5] = ["Today", "Workouts", "Library", "Progress", "Profile"]
+const TAB_ICONS: [str; 5] = ["cell:home", "cell:activity", "cell:list", "cell:chart", "cell:user"]
+
+impl cell.App for Gym {
+    fn view(s: Self, mut ui: cell.Ui) {
+        // light or dark: the system's (automatic) or the one picked in Profile
+        let dark = if s.db.prefs.look == 1 { false } else if s.db.prefs.look == 2 { true } else { ui.theme.dark }
+        ui.use_theme(app_theme(dark))
+        let lk = look_of(dark)
+        if !s.loaded { ui.watch("db", data_path(s)) }
+        if s.loaded { ui.save(data_path(s), std.json.encode(s.db)) }
+        if s.backup_path != "" { ui.save(s.backup_path, s.backup) }
+        let active = s.db.active() >= 0
+        ui.every(if active || s.toast != "" { 1000u64 } else { 30000u64 })
+        // what the host does for the app: vibrate when a rest ends, keep the screen on during a workout
+        if s.buzz > 0 && s.db.prefs.buzz { ui.memo.insert("cell.haptic", "${s.buzz} 500") }
+        ui.memo.insert("cell.keep_awake", if active { "1" } else { "0" })
+        // Escape, and Android's Back key, close a page or a sheet (on a tab, Back leaves the app)
+        if s.page != "" || s.sheet != "" { ui.shortcut("back", "escape") }
+        let wide = ui.w >= 760.0
+        let bg = ui.theme.bg.clone()
+        if !s.loaded {
+            ui.col(cell.Layout { grow: true, justify: "center", align: "center", gap: 12.0 }) { mut ui =>
+                ui.spinner()
+                ui.caption("Opening your training log…")
+            }
+            return
+        }
+        if !s.db.ready {
+            ui.col(cell.Layout { grow: true, bg }) { mut ui => welcome(s, mut ui) }
+            return
+        }
+        if wide {
+            ui.row(cell.Layout { grow: true, bg }) { mut ui =>
+                ui.col(cell.Layout { width: 230.0, bg: lk.side.clone(), pad: 14.0, gap: 4.0 }) { mut ui => sidebar(s, mut ui) }
+                ui.col(cell.Layout { grow: true }) { mut ui =>
+                    ui.row(cell.Layout { grow: true }) { mut ui =>
+                        ui.spacer()
+                        let w = if ui.w - 230.0 > 860.0 { 820.0 } else { ui.w - 270.0 }
+                        ui.col(cell.Layout { width: w }) { mut ui => content(s, mut ui, true) }
+                        ui.spacer()
+                    }
+                }
+            }
+        } else {
+            // the page above a bar of fixed height (the page's own list scrolls)
+            let bar = s.page == "" || s.page == "pick"
+            let h = if bar { ui.h - TAB_BAR_H - 1.0 } else { ui.h }
+            ui.col(cell.Layout { grow: true, bg }) { mut ui =>
+                ui.col(cell.Layout { height: h }) { mut ui => content(s, mut ui, false) }
+                if bar { tab_bar(s, mut ui) }
+            }
+        }
+        sheets(s, mut ui)
+        if s.toast != "" { ui.toast(s.toast, true) }
+    }
+
+    fn on(mut s: Self, e: cell.Event) { on_event(mut s, e) }
+}
+
+/// The screen numbers that keep each page's blocks apart (a page swapped for another is built fresh).
+fn screen_no(s: Gym) -> i64 {
+    if s.page == "" { return s.tab }
+    if s.page == "session" { return 5 }
+    if s.page == "summary" { return 6 }
+    if s.page == "routine" { return 7 }
+    if s.page == "exercise" { return 8 + s.ex_tab }
+    if s.page == "workout" { return 11 }
+    if s.page == "measure" { return 12 }
+    if s.page == "custom" { return 13 }
+    14
+}
+
+fn content(s: Gym, mut ui: cell.Ui, wide: bool) {
+    fresh_ids(mut ui, screen_no(s) * 3000 + (s.gen % 2) * 1500)
+    if s.page == "session" { session_page(s, mut ui, wide); return }
+    if s.page == "summary" { summary_page(s, mut ui); return }
+    if s.page == "routine" { routine_page(s, mut ui); return }
+    if s.page == "exercise" { exercise_page(s, mut ui, wide); return }
+    if s.page == "workout" { workout_page(s, mut ui); return }
+    if s.page == "measure" { measure_page(s, mut ui); return }
+    if s.page == "custom" { custom_page(s, mut ui); return }
+    if s.page == "pick" { library_tab(s, mut ui, wide); return }
+    if s.tab == 0 { today_tab(s, mut ui, wide) }
+    else if s.tab == 1 { workouts_tab(s, mut ui) }
+    else if s.tab == 2 { library_tab(s, mut ui, wide) }
+    else if s.tab == 3 { progress_tab(s, mut ui, wide) }
+    else { profile_tab(s, mut ui) }
+}
+
+/// The phone's bottom tab bar: big targets, the current tab in the accent colour.
+fn tab_bar(s: Gym, mut ui: cell.Ui) {
+    let lk = look_of(ui.theme.dark)
+    ui.divider()
+    ui.row(cell.Layout { bg: lk.side.clone(), pad: 4.0, height: TAB_BAR_H }) { mut ui =>
+        for k in 0..5u64 {
+            let on = s.tab == k.to_i64() && s.page == ""
+            ui.tap_col("tab${k}", cell.Layout { grow: true, align: "center", gap: 2.0, pad: 6.0, radius: 10.0 }) { mut ui =>
+                ui.icon(TAB_ICONS[k], 24.0)
+                ui.style("color", if on { lk.accent.clone() } else { lk.muted.clone() })
+                ui.text(TAB_NAMES[k], 11.0, if on { lk.accent.clone() } else { lk.muted.clone() }, on)
+            }
+        }
+    }
+}
+
+/// The desktop's sidebar: the tabs as rows, a workout in progress on top.
+fn sidebar(s: Gym, mut ui: cell.Ui) {
+    let lk = look_of(ui.theme.dark)
+    ui.row(cell.Layout { gap: 8.0, align: "center", pad: 6.0 }) { mut ui =>
+        ui.icon("cell:activity", 24.0)
+        ui.style("color", lk.accent.clone())
+        ui.text("Gym", 20.0, "", true)
+    }
+    ui.caption(long_date(s.today))
+    ui.row(cell.Layout { pad: 4.0 }) { mut ui => ui.spacer() }
+    for k in 0..5u64 {
+        let on = s.tab == k.to_i64() && s.page == ""
+        ui.tap_row("tab${k}", cell.Layout { gap: 10.0, align: "center", pad: 10.0, radius: 8.0, bg: if on { lk.sel.clone() } else { "" }, cls: "hover:bg-[${lk.hover}]" }) { mut ui =>
+            ui.icon(TAB_ICONS[k], 18.0)
+            ui.style("color", if on { lk.accent.clone() } else { lk.muted.clone() })
+            ui.label(TAB_NAMES[k])
+        }
+    }
+    let a = s.db.active()
+    if a >= 0 {
+        ui.row(cell.Layout { pad: 6.0 }) { mut ui => ui.spacer() }
+        let w = s.db.workouts[a.to_u64()].clone()
+        ui.tap_col("resume", cell.Layout { gap: 4.0, pad: 12.0, radius: 10.0, bg: lk.tint.clone() }) { mut ui =>
+            ui.text("In progress", 11.0, lk.accent.clone(), true)
+            ui.text(w.name, 15.0, "", true)
+            ui.caption("${clock_text(s.now - w.began)} · tap to go back")
+        }
+    }
+}
+
+/// The open sheet (a choice from the bottom of the screen) or confirmation.
+fn sheets(s: Gym, mut ui: cell.Ui) {
+    if s.sheet == "day" {
+        let names = "Rest day"
+        for r in s.db.routines { names.push("\n${r.name}") }
+        ui.sheet("sh_day", true, weekday_name(s.sheet_day), "What do you train on ${weekday_name(s.sheet_day)}s?", names)
+    } else if s.sheet == "start" {
+        let names = "Empty workout"
+        for r in s.db.routines { names.push("\n${r.name}") }
+        ui.sheet("sh_start", true, "Start a workout", "Pick a routine, or start empty and add exercises as you go.", names)
+    } else if s.sheet == "discard" {
+        ui.dialog("sh_discard", true, "Discard this workout?", "The sets you logged in it are deleted.", "Keep it\nDiscard")
+    } else if s.sheet == "delete_workout" {
+        ui.dialog("sh_delw", true, "Delete this workout?", "Its sets and records go from your history.", "Cancel\nDelete")
+    } else if s.sheet == "delete_routine" {
+        ui.dialog("sh_delr", true, "Delete this routine?", "Workouts you did with it stay in your history.", "Cancel\nDelete")
+    } else if s.sheet == "demo" {
+        ui.dialog("sh_demo", true, "Load the demo?", "Eight weeks of sample workouts replace your data on this device.", "Cancel\nLoad demo")
+    } else if s.sheet == "reset" {
+        ui.dialog("sh_reset", true, "Erase everything?", "Workouts, routines, measurements and settings are deleted.", "Cancel\nErase")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- events
+
+fn say(mut s: Gym, text: str) { s.toast = text.clone(); s.toast_age = 0; s.toast_at = s.now }
+
+fn go(mut s: Gym, page: str) { s.page = page.clone(); s.gen = s.gen + 1 }
+
+/// Back: from a page to what was under it, else to the tab.
+fn back(mut s: Gym) {
+    if s.sheet != "" { s.sheet = ""; return }
+    if s.page == "exercise" || s.page == "custom" { let u = s.under.clone(); go(mut s, u); s.under = ""; return }
+    if s.page == "pick" { let to = if s.pick == "session" { "session" } else if s.pick == "routine" { "routine" } else { "" }; go(mut s, to); s.pick = ""; return }
+    if s.page == "summary" { s.tab = 0 }
+    go(mut s, "")
+}
+
+fn set_time(mut s: Gym, text: str) {
+    let t = int(text, 0)
+    if t <= 0 { return }
+    s.now = t
+    s.today = day_of_secs(t)
+}
+
+/// The workout in progress (its index), or none.
+fn act(s: Gym) -> i64 { s.db.active() }
+
+fn on_event(mut s: Gym, e: cell.Event) {
+    if e.clock() { set_time(mut s, e.text); return }
+    if e.kind == "file" && e.key == "db" {
+        if e.text.trim() != "" {
+            let fresh = Db {}
+            s.db = std.json.decode<Db>(e.text) ?? fresh
+        }
+        s.loaded = true
+        if s.db.active() >= 0 { go(mut s, "session") }
+        return
+    }
+    if e.ticked() {
+        set_time(mut s, e.text)
+        let a = act(s)
+        if a >= 0 {
+            let w = s.db.workouts[a.to_u64()].clone()
+            if w.rest_end > 0 && s.now >= w.rest_end && s.buzzed_for != w.rest_end {
+                s.buzzed_for = w.rest_end
+                s.buzz = s.buzz + 1
+                s.db.workouts[a.to_u64()].rest_end = 0
+                say(mut s, "Rest is over: next set")
+            }
+        }
+        if s.toast != "" && s.now - s.toast_at >= 3 { s.toast = "" }
+        return
+    }
+    if s.backup_path != "" { s.backup_path = ""; s.backup = "" }
+    if s.toast != "" { s.toast_age = s.toast_age + 1; if s.toast_age > 2 { s.toast = "" } }
+    if e.pressed("back") { back(mut s); return }
+    for k in 0i64..5 {
+        if e.pressed("tab${k}") { s.tab = k; s.pick = ""; go(mut s, ""); return }
+    }
+    if e.pressed("resume") { go(mut s, "session"); return }
+    if sheet_event(mut s, e) { return }
+    if !s.db.ready { welcome_event(mut s, e); return }
+    if s.page == "session" { session_event(mut s, e); return }
+    if s.page == "summary" { if e.pressed("sum_done") { s.tab = 0; go(mut s, "") }; return }
+    if s.page == "routine" { routine_event(mut s, e); return }
+    if s.page == "exercise" { if e.chosen("ex_tabs") { s.ex_tab = e.index; s.gen = s.gen + 1 }; return }
+    if s.page == "workout" { if e.pressed("w_del") { s.sheet = "delete_workout" }; return }
+    if s.page == "measure" { measure_event(mut s, e); return }
+    if s.page == "custom" { custom_event(mut s, e); return }
+    if s.page == "pick" || (s.page == "" && s.tab == 2) { library_event(mut s, e); return }
+    if s.page == "" && s.tab == 0 { today_event(mut s, e); return }
+    if s.page == "" && s.tab == 1 { workouts_event(mut s, e); return }
+    if s.page == "" && s.tab == 3 { if e.chosen("range") { s.range = e.index }; return }
+    if s.page == "" && s.tab == 4 { profile_event(mut s, e); return }
+}
+
+/// The open sheet's answer; true when the event was for it.
+fn sheet_event(mut s: Gym, e: cell.Event) -> bool {
+    if e.chosen("sh_day") {
+        s.sheet = ""
+        if e.index == 0 { s.db.week[s.sheet_day.to_u64()] = 0 }
+        if e.index > 0 && e.index <= s.db.routines.len().to_i64() { s.db.week[s.sheet_day.to_u64()] = s.db.routines[(e.index - 1).to_u64()].id }
+        return true
+    }
+    if e.chosen("sh_start") {
+        s.sheet = ""
+        if e.index == 0 { start(mut s, 0) }
+        if e.index > 0 && e.index <= s.db.routines.len().to_i64() { start(mut s, s.db.routines[(e.index - 1).to_u64()].id) }
+        return true
+    }
+    if e.chosen("sh_discard") {
+        s.sheet = ""
+        let a = act(s)
+        if e.index == 1 && a >= 0 { s.db.discard(a.to_u64()); s.tab = 0; go(mut s, ""); say(mut s, "Workout discarded") }
+        return true
+    }
+    if e.chosen("sh_delw") {
+        s.sheet = ""
+        if e.index == 1 { s.db.remove_workout(s.wid); s.tab = 1; go(mut s, ""); say(mut s, "Workout deleted") }
+        return true
+    }
+    if e.chosen("sh_delr") {
+        s.sheet = ""
+        if e.index == 1 { s.db.remove_routine(s.rid); s.tab = 1; go(mut s, ""); say(mut s, "Routine deleted") }
+        return true
+    }
+    if e.chosen("sh_demo") {
+        s.sheet = ""
+        if e.index == 1 { s.db = demo_db(s.today, 8, s.db.prefs.unit); s.tab = 0; go(mut s, ""); say(mut s, "Demo loaded: eight weeks of sample workouts") }
+        return true
+    }
+    if e.chosen("sh_reset") {
+        s.sheet = ""
+        if e.index == 1 { s.db = Db {}; s.tab = 0; go(mut s, "") }
+        return true
+    }
+    false
+}
+
+/// Starts routine `rid` (0: an empty workout) and opens it.
+fn start(mut s: Gym, rid: i64) {
+    let bw = latest_weight(s.db)
+    let _ = s.db.start_workout(rid, if s.now > 0 { s.now } else { s.today * 86400 + 12 * 3600 }, if bw.day == s.today { bw.kg } else { 0.0 })
+    go(mut s, "session")
+}
+
+fn welcome_event(mut s: Gym, e: cell.Event) {
+    if e.chosen("wunit") { s.wunit = e.index }
+    let unit = if s.wunit == 1 { "lb" } else { "kg" }
+    if e.pressed("w_fresh") { s.db = fresh_db(unit); say(mut s, "Your plan is ready: Push, Pull, Legs and Conditioning") }
+    if e.pressed("w_demo") { s.db = demo_db(s.today, 8, unit); say(mut s, "Demo loaded: eight weeks of sample workouts") }
+}
+
+fn today_event(mut s: Gym, e: cell.Event) {
+    for d in 0i64..7 { if e.pressed("wd${d}") { s.sheet = "day"; s.sheet_day = d } }
+    if e.pressed("start") { start(mut s, s.db.week[weekday(s.today).to_u64()]) }
+    if e.pressed("start_other") { s.sheet = "start" }
+    if e.pressed("log_bw") { open_measure(mut s) }
+    if e.pressed("see_progress") { s.tab = 3; go(mut s, "") }
+}
+
+fn workouts_event(mut s: Gym, e: cell.Event) {
+    for d in 0i64..7 { if e.pressed("pd${d}") { s.sheet = "day"; s.sheet_day = d } }
+    for r in s.db.routines {
+        if e.pressed("rs${r.id}") { start(mut s, r.id); return }
+        if e.pressed("re${r.id}") { s.rid = r.id; go(mut s, "routine"); return }
+    }
+    if e.pressed("new_routine") {
+        s.rid = s.db.add_routine("Routine ${s.db.routines.len() + 1}", "linear")
+        go(mut s, "routine")
+    }
+    if e.pressed("start_empty") { start(mut s, 0) }
+    for w in s.db.workouts { if e.pressed("h${w.id}") { s.wid = w.id; go(mut s, "workout"); return } }
+}
+
+fn routine_event(mut s: Gym, e: cell.Event) {
+    let ri = s.db.routine_at(s.rid)
+    if ri < 0 { return }
+    let r = ri.to_u64()
+    if e.changed("r_name") { s.db.routines[r].name = e.text.clone() }
+    if e.chosen("r_rule") { s.db.routines[r].rule = if e.index == 1 { "greyskull" } else if e.index == 2 { "double" } else if e.index == 3 { "manual" } else { "linear" } }
+    if e.pressed("r_add") { s.pick = "routine"; s.q = ""; go(mut s, "pick") }
+    if e.pressed("r_del") { s.sheet = "delete_routine" }
+    if e.pressed("r_done") { s.tab = 1; go(mut s, "") }
+    if e.pressed("r_start") { start(mut s, s.rid) }
+    let n = s.db.routines[r].items.len()
+    for k in 0..n {
+        let ki = k.to_i64()
+        if e.pressed("iu${k}") { s.db.move_item(s.rid, ki, -1); s.gen = s.gen + 1 }
+        if e.pressed("idel${k}") { s.db.remove_item(s.rid, ki); s.gen = s.gen + 1; return }
+        let it = s.db.routines[r].items[k].clone()
+        if e.pressed("is${k}-") && it.sets > 1 { s.db.routines[r].items[k].sets = it.sets - 1 }
+        if e.pressed("is${k}+") && it.sets < 10 { s.db.routines[r].items[k].sets = it.sets + 1 }
+        if it.kind == "reps" {
+            if e.pressed("rn${k}-") && it.reps_min > 1 { s.db.routines[r].items[k].reps_min = it.reps_min - 1 }
+            if e.pressed("rn${k}+") { s.db.routines[r].items[k].reps_min = it.reps_min + 1; if it.reps_max <= it.reps_min { s.db.routines[r].items[k].reps_max = it.reps_min + 1 } }
+            if e.pressed("rx${k}-") && it.reps_max > it.reps_min { s.db.routines[r].items[k].reps_max = it.reps_max - 1 }
+            if e.pressed("rx${k}+") { s.db.routines[r].items[k].reps_max = it.reps_max + 1 }
+        } else {
+            let step: i64 = if it.kind == "cardio" { 60 } else { 5 }
+            if e.pressed("rn${k}-") && it.secs > step { s.db.routines[r].items[k].secs = it.secs - step }
+            if e.pressed("rn${k}+") { s.db.routines[r].items[k].secs = it.secs + step }
+        }
+        if e.pressed("rt${k}-") && it.rest >= 15 { s.db.routines[r].items[k].rest = it.rest - 15 }
+        if e.pressed("rt${k}+") { s.db.routines[r].items[k].rest = it.rest + 15 }
+        if e.pressed("ix${k}") { s.ex = it.ex.clone(); s.under = "routine"; s.ex_tab = 0; go(mut s, "exercise") }
+    }
+}
+
+fn session_event(mut s: Gym, e: cell.Event) {
+    let a = act(s)
+    if a < 0 { if e.pressed("fin") { go(mut s, "") }; return }
+    let wi = a.to_u64()
+    let unit = s.db.prefs.unit
+    let w = s.db.workouts[wi].clone()
+    let npos = positions(w).len().to_i64()
+    if e.pressed("fin") {
+        s.sum = s.db.finish(wi, s.now)
+        if s.sum.sets == 0 { s.db.remove_workout(s.sum.id); s.tab = 0; go(mut s, ""); say(mut s, "Nothing logged: the workout was not kept"); return }
+        go(mut s, "summary")
+        return
+    }
+    if e.pressed("discard") { s.sheet = "discard"; return }
+    if e.pressed("add_ex") { s.pick = "session"; s.q = ""; go(mut s, "pick"); return }
+    if e.pressed("first_ex") { s.pick = "session"; s.q = ""; go(mut s, "pick"); return }
+    for p in 0..npos { if e.pressed("x${p}") { s.db.workouts[wi].cur = p; s.gen = s.gen + 1 } }
+    if e.pressed("prev") && w.cur > 0 { s.db.workouts[wi].cur = w.cur - 1; s.gen = s.gen + 1 }
+    if e.pressed("next") && w.cur + 1 < npos { s.db.workouts[wi].cur = w.cur + 1; s.gen = s.gen + 1 }
+    if e.pressed("rm_ex") && npos > 0 { s.db.remove_exercise(wi, w.cur); s.gen = s.gen + 1 }
+    if e.pressed("set_add") { s.db.add_set(wi, w.cur) }
+    if e.pressed("set_del") {
+        let at = sets_at(w, w.cur)
+        let k = at.len()
+        // the last set not yet logged
+        while k > 0 {
+            k = k - 1
+            if !w.sets[at[k]].done { s.db.remove_set(wi, at[k]); break }
+        }
+    }
+    if e.pressed("ex_info") && w.cur < npos { s.ex = positions(w)[w.cur.to_u64()].clone(); s.under = "session"; s.ex_tab = 0; go(mut s, "exercise") }
+    if e.pressed("rest-15") && w.rest_end > 0 { s.db.workouts[wi].rest_end = if w.rest_end - 15 > s.now { w.rest_end - 15 } else { s.now } }
+    if e.pressed("rest+15") && w.rest_end > 0 { s.db.workouts[wi].rest_end = w.rest_end + 15; s.db.workouts[wi].rest_len = w.rest_len + 15 }
+    if e.pressed("rest_skip") { s.db.workouts[wi].rest_end = 0 }
+    let wstep = from_unit(unit_step(unit), unit)
+    for i in 0..w.sets.len() {
+        let st = w.sets[i].clone()
+        if e.pressed("ok${i}") {
+            if st.done { s.db.unlog_set(wi, i) } else { s.db.log_set(wi, i, s.now); s.buzzed_for = 0 }
+        }
+        if e.pressed("wm${i}") { let v = st.kg - wstep; s.db.workouts[wi].sets[i].kg = if v < 0.0 { 0.0 } else { round_load(v, unit) } }
+        if e.pressed("wp${i}") { s.db.workouts[wi].sets[i].kg = round_load(st.kg + wstep, unit) }
+        if st.kind == "reps" {
+            if e.pressed("rm${i}") && st.reps > 0 { s.db.workouts[wi].sets[i].reps = st.reps - 1 }
+            if e.pressed("rp${i}") { s.db.workouts[wi].sets[i].reps = st.reps + 1 }
+        } else {
+            let step: i64 = if st.kind == "cardio" { 60 } else { 5 }
+            if e.pressed("rm${i}") && st.secs >= step { s.db.workouts[wi].sets[i].secs = st.secs - step }
+            if e.pressed("rp${i}") { s.db.workouts[wi].sets[i].secs = st.secs + step }
+            if e.pressed("km-${i}") && st.km >= 0.1 { s.db.workouts[wi].sets[i].km = std.f64.round((st.km - 0.1) * 10.0) / 10.0 }
+            if e.pressed("km+${i}") { s.db.workouts[wi].sets[i].km = std.f64.round((st.km + 0.1) * 10.0) / 10.0 }
+        }
+        if e.changed("wk${i}") { let v = numf(e.text, -1.0); if v >= 0.0 { s.db.workouts[wi].sets[i].kg = from_unit(v, unit) } }
+    }
+}
+
+fn library_event(mut s: Gym, e: cell.Event) {
+    if e.changed("q") { s.q = e.text.clone(); s.lib_all = false }
+    for k in 0i64..8 { if e.pressed("pt${k}") { s.part = k; s.lib_all = false; s.gen = s.gen + 1 } }
+    if e.chosen("eq") { s.equip = e.index; s.lib_all = false }
+    if e.pressed("lib_more") { s.lib_all = true }
+    if e.pressed("new_custom") { s.cname = ""; s.under = s.page.clone(); go(mut s, "custom"); return }
+    let found = search(s.db, s.q, s.part, s.equip)
+    for i in 0..found.len() {
+        if !e.pressed("lx${i}") { continue }
+        let id = found[i].id.clone()
+        if s.pick == "routine" {
+            s.db.add_item(s.rid, id)
+            s.pick = ""
+            go(mut s, "routine")
+            say(mut s, "Added ${found[i].name}")
+        } else if s.pick == "session" {
+            let a = act(s)
+            if a >= 0 { s.db.add_exercise(a.to_u64(), id) }
+            s.pick = ""
+            go(mut s, "session")
+        } else {
+            s.ex = id
+            s.under = ""
+            s.ex_tab = 0
+            go(mut s, "exercise")
+        }
+        return
+    }
+}
+
+fn custom_event(mut s: Gym, e: cell.Event) {
+    if e.changed("c_name") { s.cname = e.text.clone() }
+    if e.chosen("c_part") { s.cpart = e.index }
+    if e.chosen("c_equip") { s.cequip = e.index }
+    if e.chosen("c_kind") { s.ckind = e.index }
+    if e.pressed("c_save") {
+        if s.cname.trim() == "" { say(mut s, "Give it a name first"); return }
+        let part = PARTS[(if s.cpart >= 0 && s.cpart < 7 { s.cpart + 1 } else { 7 }).to_u64()].clone()
+        let equip = EQUIPS[(if s.cequip >= 0 && s.cequip < 6 { s.cequip + 1 } else { 6 }).to_u64()].clone()
+        let kind = if s.ckind == 1 { "timed" } else if s.ckind == 2 { "cardio" } else { "reps" }
+        let id = s.db.add_custom(s.cname, part, equip, kind)
+        say(mut s, "Added ${s.cname.trim()} to your exercises")
+        if s.pick == "routine" { s.db.add_item(s.rid, id); s.pick = ""; go(mut s, "routine"); return }
+        if s.pick == "session" { let a = act(s); if a >= 0 { s.db.add_exercise(a.to_u64(), id) }; s.pick = ""; go(mut s, "session"); return }
+        let to = if s.under == "pick" { "pick" } else { "" }
+        go(mut s, to)
+    }
+}
+
+fn open_measure(mut s: Gym) {
+    let m = Measure {}
+    for x in s.db.body { if x.day == s.today { m = x.clone() } }
+    let last = latest_weight(s.db)
+    s.mk = if m.kg > 0.0 { nfmt(to_unit(m.kg, s.db.prefs.unit)) } else if last.kg > 0.0 { nfmt(to_unit(last.kg, s.db.prefs.unit)) } else { "" }
+    s.mwaist = if m.waist > 0.0 { nfmt(m.waist) } else { "" }
+    s.mchest = if m.chest > 0.0 { nfmt(m.chest) } else { "" }
+    s.marm = if m.arm > 0.0 { nfmt(m.arm) } else { "" }
+    s.mthigh = if m.thigh > 0.0 { nfmt(m.thigh) } else { "" }
+    s.mfat = if m.fat > 0.0 { nfmt(m.fat) } else { "" }
+    go(mut s, "measure")
+}
+
+fn measure_event(mut s: Gym, e: cell.Event) {
+    if e.changed("m_kg") { s.mk = e.text.clone() }
+    if e.changed("m_waist") { s.mwaist = e.text.clone() }
+    if e.changed("m_chest") { s.mchest = e.text.clone() }
+    if e.changed("m_arm") { s.marm = e.text.clone() }
+    if e.changed("m_thigh") { s.mthigh = e.text.clone() }
+    if e.changed("m_fat") { s.mfat = e.text.clone() }
+    let unit = s.db.prefs.unit
+    if e.pressed("mk-") { s.mk = nfmt(std.f64.round((numf(s.mk, 0.0) - 0.1) * 10.0) / 10.0) }
+    if e.pressed("mk+") { s.mk = nfmt(std.f64.round((numf(s.mk, 0.0) + 0.1) * 10.0) / 10.0) }
+    if e.pressed("m_save") {
+        let m = Measure { day: s.today, kg: from_unit(numf(s.mk, 0.0), unit), waist: numf(s.mwaist, 0.0), chest: numf(s.mchest, 0.0),
+                          arm: numf(s.marm, 0.0), thigh: numf(s.mthigh, 0.0), fat: numf(s.mfat, 0.0) }
+        if m.kg <= 0.0 && m.waist <= 0.0 && m.chest <= 0.0 && m.arm <= 0.0 && m.thigh <= 0.0 && m.fat <= 0.0 { say(mut s, "Nothing to keep: enter a number first"); return }
+        s.db.add_measure(m)
+        say(mut s, "Measurements kept for today")
+        go(mut s, "")
+    }
+    for x in s.db.body { if e.pressed("md${x.day}") { s.db.remove_measure(x.day); say(mut s, "Removed ${short_date(x.day)}"); return } }
+}
+
+fn profile_event(mut s: Gym, e: cell.Event) {
+    if e.changed("p_name") { s.db.prefs.name = e.text.clone() }
+    if e.changed("p_height") { s.db.prefs.height_cm = numf(e.text, 0.0) }
+    if e.chosen("unit") {
+        let unit = if e.index == 1 { "lb" } else { "kg" }
+        if unit != s.db.prefs.unit {
+            s.db.prefs.unit = unit.clone()
+            s.db.prefs.bar_kg = if unit == "lb" { 45.0 * KG_PER_LB } else { 20.0 }
+        }
+    }
+    if e.chosen("look") { s.db.prefs.look = e.index }
+    let p = s.db.prefs.clone()
+    if e.pressed("rest-") && p.rest >= 30 { s.db.prefs.rest = p.rest - 15 }
+    if e.pressed("rest+") && p.rest < 600 { s.db.prefs.rest = p.rest + 15 }
+    if e.pressed("goal-") && p.week_goal > 1 { s.db.prefs.week_goal = p.week_goal - 1 }
+    if e.pressed("goal+") && p.week_goal < 7 { s.db.prefs.week_goal = p.week_goal + 1 }
+    let half = from_unit(if p.unit == "lb" { 1.0 } else { 0.5 }, p.unit)
+    if e.pressed("gw-") {
+        let base = if p.goal_kg > 0.0 { p.goal_kg } else { latest_weight(s.db).kg }
+        s.db.prefs.goal_kg = if base - half > 0.0 { base - half } else { 0.0 }
+    }
+    if e.pressed("gw+") {
+        let base = if p.goal_kg > 0.0 { p.goal_kg } else { latest_weight(s.db).kg }
+        s.db.prefs.goal_kg = base + half
+    }
+    if e.pressed("gw0") { s.db.prefs.goal_kg = 0.0 }
+    let bstep = from_unit(unit_step(p.unit), p.unit)
+    if e.pressed("bar-") && p.bar_kg > bstep { s.db.prefs.bar_kg = p.bar_kg - bstep }
+    if e.pressed("bar+") { s.db.prefs.bar_kg = p.bar_kg + bstep }
+    if e.pressed("buzz") { s.db.prefs.buzz = !p.buzz }
+    if e.pressed("measure") { open_measure(mut s) }
+    if e.pressed("demo") { s.sheet = "demo" }
+    if e.pressed("reset") { s.sheet = "reset" }
+    if e.pressed("export") {
+        let name = "gym-backup-${iso(s.today)}.json"
+        s.backup_path = if s.dir == "" { name.clone() } else { "${s.dir}/${name}" }
+        s.backup = std.json.encode(s.db)
+        say(mut s, "Backup saved: ${name}")
+    }
+    for x in s.db.body { if e.pressed("md${x.day}") { s.db.remove_measure(x.day); say(mut s, "Removed ${short_date(x.day)}"); return } }
+}
+
+/// Opens a screen by name (GYM_SHOW): the tabs, or a workout in progress with two sets logged, the first
+/// routine's editor, an exercise page.
+pub fn show_screen(mut s: Gym, name: str) {
+    for k in 0i64..5 { if TAB_NAMES[k.to_u64()].lower() == name { s.tab = k } }
+    if name == "session" && s.db.routines.len() > 0 {
+        start(mut s, s.db.routines[0].id)
+        let a = s.db.active()
+        if a >= 0 {
+            let wi = a.to_u64()
+            s.db.workouts[wi].began = s.now - 754
+            s.db.log_set(wi, 0, s.now - 200)
+            s.db.log_set(wi, 1, s.now - 40)
+        }
+    }
+    if name == "routine" && s.db.routines.len() > 0 { s.rid = s.db.routines[0].id; s.page = "routine" }
+    if name == "exercise" { s.ex = "Barbell_Squat"; s.ex_tab = 2; s.page = "exercise" }
+}
+
+// ---------------------------------------------------------------------------------------------- the desktop app
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+    provide { std.sys.SystemFs } {
+        provide { ui.WindowHost } {
+            let t = std.sys.Clock.wall()
+            let now = t.ns / 1000000000 + (try { std.sys.Clock.zone_offset(t)? } catch { _ => 0 })
+            let base = try { std.os.env("BLOODCELL_DATA")? } catch { _ => "" }
+            let home = try { std.os.env("HOME")? } catch { _ => "/tmp" }
+            let xdg = try { std.os.env("XDG_DATA_HOME")? } catch { _ => "${home}/.local/share" }
+            let dir = if base != "" { "${base}/gym" } else { "${xdg}/bloodcell/gym" }
+            let s = Gym { dir: dir.clone() }
+            // GYM_DEMO=1 starts with the demo data (written over the data folder's file), GYM_SHOW=<screen> on a
+            // screen: today, workouts, library, progress, profile, session, routine, exercise (screenshots, CI)
+            let demo = try { std.os.env("GYM_DEMO")? } catch { _ => "" }
+            let show = try { std.os.env("GYM_SHOW")? } catch { _ => "" }
+            if demo == "1" { s.db = demo_db(day_of_secs(now), 8, "kg"); s.loaded = true }
+            if show != "" { s.now = now; s.today = day_of_secs(now); show_screen(mut s, show) }
+            // BLOODCELL_SIZE=WxH opens the window at another size (a phone-width check: 400x860)
+            let size = (try { std.os.env("BLOODCELL_SIZE")? } catch { _ => "" }).split("x")
+            let ww = if size.len() == 2 { (std.num.parse_f64(size[0]) ?? 1180.0).to_f32() } else { 1180.0 }
+            let wh = if size.len() == 2 { (std.num.parse_f64(size[1]) ?? 800.0).to_f32() } else { 800.0 }
+            cell.run_at("Gym", ww, wh, cell.Theme.system(), s, now)
+        }
+    }
+    }
+}

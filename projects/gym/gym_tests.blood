@@ -1,0 +1,189 @@
+namespace gym
+
+// The logic's tests: `blood test` (no window, no files).
+
+const DAY0: i64 = 20811
+
+test "units and numbers read as people write them" {
+    assert nfmt(60.0) == "60" && nfmt(62.5) == "62.5" && nfmt(1.25) == "1.25"
+    assert wt(100.0, "kg") == "100 kg"
+    assert wt(from_unit(135.0, "lb"), "lb") == "135 lb"
+    assert round_load(61.0, "kg") == 60.0 && round_load(61.3, "kg") == 62.5
+    assert clock_text(65) == "1:05" && clock_text(3723) == "1:02:03"
+    assert volume_text(4200.0, "kg") == "4.2 t" && volume_text(860.0, "kg") == "860 kg"
+}
+
+test "estimated 1RM: Brzycki under 6 reps, Epley above, none over 12" {
+    assert e1rm(100.0, 1) == 100.0
+    let b = e1rm(100.0, 5)
+    assert b > 112.4 && b < 112.6
+    let e = e1rm(100.0, 10)
+    assert e > 133.3 && e < 133.4
+    assert e1rm(100.0, 13) == 0.0 && e1rm(0.0, 5) == 0.0
+    let l = load_for(e1rm(80.0, 8), 8)
+    assert l > 79.99 && l < 80.01
+}
+
+fn sess(kg: f64, reps: Vec<i64>, target: i64) -> Vec<SetRow> {
+    let out = Vec.new<SetRow>()
+    for r in reps { out.push(SetRow { ex: "x", kg, reps: r, treps: target, done: true }) }
+    out
+}
+
+test "linear: hit all adds a step, a miss repeats, three misses deload" {
+    let it = Item { ex: "x", sets: 3, reps_min: 5, reps_max: 5 }
+    let first = next_target(it, Vec.new<Vec<SetRow>>(), "kg", "linear", false)
+    assert first.kind == "start" && first.reps.len() == 3
+    let h: Vec<Vec<SetRow>> = [sess(60.0, [5, 5, 5], 5)]
+    let t = next_target(it, h, "kg", "linear", false)
+    assert t.kg == 62.5 && t.kind == "progress" && t.why == "+2.5 kg: last session hit all reps"
+    let m = next_target(it, [sess(62.5, [5, 5, 3], 5)], "kg", "linear", false)
+    assert m.kg == 62.5 && m.kind == "repeat" && m.why == "Same weight: missed reps last time (13/15)"
+    let three: Vec<Vec<SetRow>> = [sess(62.5, [5, 4, 3], 5), sess(62.5, [5, 5, 4], 5), sess(62.5, [5, 5, 3], 5)]
+    let d = next_target(it, three, "kg", "linear", false)
+    assert d.kind == "deload" && d.kg == 55.0
+}
+
+test "greyskull: the AMRAP set doubles the jump at 10 reps; a miss resets" {
+    let it = Item { ex: "x", sets: 3, reps_min: 5, reps_max: 5 }
+    let t = next_target(it, [sess(50.0, [5, 5, 11], 5)], "kg", "greyskull", false)
+    assert t.kg == 55.0 && t.amrap
+    let r = next_target(it, [sess(50.0, [5, 5, 4], 5)], "kg", "greyskull", false)
+    assert r.kg == 45.0 && r.kind == "deload"
+}
+
+test "double progression climbs reps, then the load" {
+    let it = Item { ex: "x", sets: 3, reps_min: 8, reps_max: 12 }
+    let t = next_target(it, [sess(20.0, [9, 8, 8], 8)], "kg", "double", false)
+    assert t.kg == 20.0 && t.reps[0] == 10 && t.reps[1] == 9
+    let up = next_target(it, [sess(20.0, [12, 12, 12], 8)], "kg", "double", false)
+    assert up.kg == 22.5 && up.reps[0] == 8
+}
+
+test "timed sets add 5 s; bodyweight exercises add a rep" {
+    let plank = Item { ex: "p", kind: "timed", sets: 3, secs: 45 }
+    let held = Vec.new<SetRow>()
+    for _ in 0..3u64 { held.push(SetRow { ex: "p", kind: "timed", secs: 45, tsecs: 45, done: true }) }
+    let t = next_target(plank, [held], "kg", "add_time", false)
+    assert t.secs == 50 && t.kind == "progress"
+    let pull = Item { ex: "u", sets: 3, reps_min: 6, reps_max: 6 }
+    let b = next_target(pull, [sess(0.0, [6, 6, 6], 6)], "kg", "linear", true)
+    assert b.reps[0] == 7 && b.kg == 0.0
+}
+
+test "plates per side, with what the plates cannot make" {
+    let p = plates_for(102.5, "kg", 20.0)
+    assert p.len() == 3 && p[0] == 25.0 && p[1] == 15.0 && p[2] == 1.25
+    assert plates_for(20.0, "kg", 20.0).len() == 0
+    let odd = plates_for(21.0, "kg", 20.0)
+    assert odd.len() == 1 && odd[0] == -0.5
+}
+
+test "the library: lookups, search words in any order, parts and equipment" {
+    let db = Db {}
+    assert ex_name(db, "Barbell_Squat") == "Barbell Squat"
+    assert exercise(db, "Plank").kind == "timed" && exercise(db, "Running_Treadmill").part == "Cardio"
+    let r = search(db, "press bench", 0, 0)
+    assert r.len() > 0
+    for ex in r { assert ex.name.lower().contains("bench") && ex.name.lower().contains("press") }
+    let chest = search(db, "", 1, 0)
+    assert chest.len() > 5 && chest[0].rank > 0
+    for ex in chest { assert ex.part == "Chest" }
+    let all = search(db, "", 0, 0)
+    assert all.len() == LIB_COUNT
+    assert all[0].rank == 1
+    assert howto("Barbell_Squat").len() > 2
+    let id = db.add_custom("Backyard tyre flip", "Legs", "Other", "reps")
+    assert exercise(db, id).custom && search(db, "tyre flip", 0, 0).len() == 1
+}
+
+test "a workout: planned sets, logging, rest, finishing and records" {
+    let db = fresh_db("kg")
+    let push = db.routines[0].id
+    let now = DAY0 * 86400 + 18 * 3600
+    let wi = db.start_workout(push, now, 80.0).to_u64()
+    assert db.active() == wi.to_i64()
+    let w = db.workouts[wi].clone()
+    assert positions(w).len() == 5 && sets_at(w, 0).len() == 3
+    assert w.sets[0].kg == 60.0 && w.sets[0].treps == 5
+    // the same workout is given back while one is in progress
+    assert db.start_workout(push, now + 10, 0.0) == wi.to_i64()
+    for k in sets_at(w, 0) { db.log_set(wi, k, now + 60) }
+    assert db.workouts[wi].rest_end == now + 60 + 150 && db.workouts[wi].cur == 1
+    db.add_set(wi, 1)
+    assert sets_at(db.workouts[wi], 1).len() == 4
+    db.remove_set(wi, sets_at(db.workouts[wi], 1)[3])
+    assert sets_at(db.workouts[wi], 1).len() == 3
+    let s = db.finish(wi, now + 1800)
+    assert s.sets == 3 && s.secs == 1800 && s.volume == 900.0 && s.prs.len() == 0
+    assert db.active() == -1 && latest_weight(db).kg == 80.0
+    // next time: +2.5 kg, and a heavier set is a record
+    let w2 = db.start_workout(push, now + 86400 * 2, 0.0).to_u64()
+    assert db.workouts[w2].sets[0].kg == 62.5
+    assert db.workouts[w2].why[0] == "+2.5 kg: last session hit all reps"
+    for k in sets_at(db.workouts[w2], 0) { db.log_set(w2, k, now + 86400 * 2 + 60) }
+    let s2 = db.finish(w2, now + 86400 * 2 + 1200)
+    assert s2.prs.len() >= 1 && s2.prs[0].what == "Weight" && s2.prs[0].value == 62.5
+    assert last_time(db, "Barbell_Bench_Press_-_Medium_Grip", 0) == "Last time: 62.5 kg × 5, 5, 5"
+}
+
+test "an empty workout takes exercises; removing one moves the rest up" {
+    let db = fresh_db("kg")
+    let wi = db.start_workout(0, DAY0 * 86400, 0.0).to_u64()
+    db.add_exercise(wi, "Barbell_Squat")
+    db.add_exercise(wi, "Plank")
+    assert positions(db.workouts[wi]).len() == 2 && db.workouts[wi].cur == 1
+    assert db.workouts[wi].sets[sets_at(db.workouts[wi], 1)[0]].kind == "timed"
+    db.remove_exercise(wi, 0)
+    assert positions(db.workouts[wi])[0] == "Plank"
+    db.discard(wi)
+    assert db.workouts.len() == 0
+}
+
+test "routines: edit, move, remove; the week plan forgets a removed routine" {
+    let db = fresh_db("kg")
+    assert db.routines.len() == 4 && db.week[0] == db.routines[0].id && db.week[1] == 0
+    let id = db.add_routine("Arms", "double")
+    db.add_item(id, "Barbell_Curl")
+    db.add_item(id, "Plank")
+    let r = db.routines[db.routine_at(id).to_u64()].clone()
+    assert r.items.len() == 2 && r.items[1].kind == "timed" && plan_text(r.items[1]) == "3 × 30 s"
+    db.move_item(id, 1, -1)
+    assert db.routines[db.routine_at(id).to_u64()].items[0].ex == "Plank"
+    db.remove_item(id, 0)
+    assert db.routines[db.routine_at(id).to_u64()].items.len() == 1
+    db.week[1] = id
+    db.remove_routine(id)
+    assert db.routine_at(id) == -1 && db.week[1] == 0
+    assert minutes_of(db.routines[0]) >= 30
+}
+
+test "body measurements: one a day, in day order, zeros keep what was there" {
+    let db = Db {}
+    db.log_weight(DAY0 + 2, 80.0)
+    db.add_measure(Measure { day: DAY0, kg: 81.0, waist: 90.0 })
+    db.add_measure(Measure { day: DAY0 + 2, waist: 89.0 })
+    assert db.body.len() == 2 && db.body[0].day == DAY0 && db.body[1].kg == 80.0 && db.body[1].waist == 89.0
+    assert latest_weight(db).kg == 80.0 && weight_on(db, DAY0 + 1) == 81.0
+    db.remove_measure(DAY0)
+    assert db.body.len() == 1
+}
+
+test "the demo: weeks of workouts the engine planned, streaks and weekly numbers" {
+    let today = DAY0
+    let db = demo_db(today, 8, "kg")
+    let n = totals_since(db, 0).workouts
+    assert n >= 20 && n <= 32
+    assert db.active() == -1
+    let vol = weekly_volume(db, today, 12)
+    assert vol.len() == 12 && vol[0] == 0.0 && vol[10] > 0.0
+    assert streak_weeks(db, today, 1) >= 4
+    assert all_records(db).len() > 5
+    let parts = part_sets(db, 0)
+    assert parts.len() == 7 && parts[0] > 0.0
+    assert e1rm_series(db, "Barbell_Squat").len() > 3
+    assert latest_weight(db).kg < 84.0 && latest_weight(db).kg > 75.0
+    // the demo saves and loads back the same
+    let back = std.json.decode<Db>(std.json.encode(db)) ?? Db {}
+    assert back.workouts.len() == db.workouts.len() && back.body.len() == db.body.len()
+}

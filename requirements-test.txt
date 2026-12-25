@@ -1,0 +1,3 @@
+# For running Bloodwork's own tests (ide/tests): ./install.sh --with-tests, or pip install -r requirements-test.txt
+-r requirements.txt
+pytest==9.2.0

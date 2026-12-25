@@ -1,0 +1,988 @@
+namespace system_settings
+
+// The system layer: what Settings reads and changes on Linux, and how.
+//
+// Reads come from files (/proc, /sys, /etc: the view asks with Ui.watch, the host reads them) and from the
+// standard tools' output (Ui.exec: nmcli, bluetoothctl, pactl, timedatectl, powerprofilesctl, gsettings, dconf, df).
+// Every change is one tool call: the functions named `do_*` below give its exact arguments (no shell). The app
+// runs them with Ui.exec; cell.run_sys runs them through std.sys.Process.
+// The services at the end (network(), set_wifi(on), ...) do the same without any UI: they run the tools themselves
+// (std.sys.Process) and read the files (std.sys.Fs) and return plain data (std.Json structs) - the API a TSX UI
+// calls (SERVICES.md).
+//
+// Fake mode (CELL_SETTINGS_FAKE=<dir>): files are read under <dir>/root, and SettingsFake (a std.sys.Process
+// layer) answers commands from <dir>/cmd/<command line> (exit code in "<command line>.exit") and appends each
+// command line to <dir>/commands.log, so nothing on the machine changes.
+
+// ---------------------------------------------------------------------------------------------- what we read
+
+/// The records of a "dir/*/rest" read: (name, content) pairs ("NAME\tCONTENT" split by "\u{1e}", as cell.Ui.watch
+/// and read_records give them).
+pub fn split_records(text: str) -> Vec<(str, str)> {
+    let out = Vec.new<(str, str)>()
+    if text == "" { return out }
+    for r in text.split("\u{1e}") {
+        let t = r.find("\t") ?? r.len()
+        if t < r.len() { out.push((r[0..t].clone(), r[t + 1..r.len()].clone())) }
+    }
+    out
+}
+
+@derive(std.Json)
+pub struct NetDev {
+    name: str = ""
+    kind: str = ""
+    state: str = ""
+    conn: str = ""
+    ip: str = ""
+    gateway: str = ""
+    dns: str = ""
+}
+
+@derive(std.Json)
+pub struct WifiNet {
+    ssid: str = ""
+    signal: i64 = 0
+    security: str = ""
+    active: bool = false
+}
+
+@derive(std.Json)
+pub struct AudioDev {
+    name: str = ""
+    desc: str = ""
+    volume: i64 = 0
+    muted: bool = false
+}
+
+@derive(std.Json)
+pub struct BtDev {
+    mac: str = ""
+    name: str = ""
+    paired: bool = false
+    connected: bool = false
+}
+
+@derive(std.Json)
+pub struct Screen {
+    name: str = ""
+    connected: bool = false
+    enabled: bool = false
+    mode: str = ""
+    modes: i64 = 0
+}
+
+@derive(std.Json)
+pub struct Battery {
+    name: str = ""
+    capacity: i64 = -1
+    status: str = ""
+}
+
+@derive(std.Json)
+pub struct Person {
+    login: str = ""
+    full: str = ""
+    uid: i64 = 0
+    home: str = ""
+    shell: str = ""
+    admin: bool = false
+}
+
+/// The fields of one line of `nmcli -t` output (":" separates them, "\:" is a colon inside one).
+pub fn terse_fields(line: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let cur = ""
+    let i = 0u64
+    while i < line.len() {
+        let b = line.byte(i)
+        if b == 92u8 && i + 1 < line.len() { cur.push(line[i + 1..i + 2]); i = i + 2; continue }
+        if b == 58u8 { out.push(cur.clone()); cur = ""; i = i + 1; continue }
+        cur.push(line[i..i + 1])
+        i = i + 1
+    }
+    out.push(cur)
+    out
+}
+
+/// `nmcli -t -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show`
+pub fn parse_devices(text: str) -> Vec<NetDev> {
+    let out = Vec.new<NetDev>()
+    let d = NetDev {}
+    for l in text.split("\n") {
+        let c = l.find(":") ?? l.len()
+        if c >= l.len() { continue }
+        let k = l[0..c].clone()
+        let v = l[c + 1..l.len()].trim()
+        if k == "GENERAL.DEVICE" {
+            if d.name != "" { out.push(d.clone()) }
+            d = NetDev { name: v.clone() }
+        } else if k == "GENERAL.TYPE" { d.kind = v.clone() }
+        else if k == "GENERAL.STATE" {
+            // "100 (connected)": the words in brackets
+            let o = v.find("(") ?? v.len()
+            let inner = if o < v.len() { v[o + 1..v.len()].clone() } else { v.clone() }
+            d.state = if o < v.len() && inner.ends_with(")") { inner[0..inner.len() - 1].clone() } else { inner }
+        }
+        else if k == "GENERAL.CONNECTION" { d.conn = v.clone() }
+        else if k.starts_with("IP4.ADDRESS") && d.ip == "" { d.ip = v.clone() }
+        else if k == "IP4.GATEWAY" { d.gateway = v.clone() }
+        else if k.starts_with("IP4.DNS") && v != "" { d.dns = if d.dns == "" { v.clone() } else { "${d.dns}, ${v}" } }
+    }
+    if d.name != "" { out.push(d) }
+    out
+}
+
+/// `nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list`: one entry per name (the strongest), hidden ones left out.
+pub fn parse_wifi(text: str) -> Vec<WifiNet> {
+    let out = Vec.new<WifiNet>()
+    for l in text.split("\n") {
+        let f = terse_fields(l)
+        if f.len() < 4 || f[1] == "" { continue }
+        let n = WifiNet { ssid: f[1].clone(), signal: int(f[2], 0), security: f[3].clone(), active: f[0] == "*" }
+        let dup = false
+        for k in 0..out.len() {
+            if out[k].ssid == n.ssid {
+                dup = true
+                if n.active || n.signal > out[k].signal { out[k].signal = n.signal }
+                if n.active { out[k].active = true }
+            }
+        }
+        if !dup { out.push(n) }
+    }
+    out
+}
+
+/// `pactl list sinks` / `pactl list sources` (monitors of outputs are left out).
+pub fn parse_pactl(text: str) -> Vec<AudioDev> {
+    let out = Vec.new<AudioDev>()
+    let d = AudioDev {}
+    let open = false
+    for l0 in text.split("\n") {
+        let l = l0.trim()
+        if l.starts_with("Sink #") || l.starts_with("Source #") {
+            if open && !d.name.ends_with(".monitor") { out.push(d.clone()) }
+            d = AudioDev {}
+            open = true
+        } else if l.starts_with("Name: ") { d.name = l[6..l.len()].clone() }
+        else if l.starts_with("Description: ") { d.desc = l[13..l.len()].clone() }
+        else if l.starts_with("Mute: ") { d.muted = l[6..l.len()] == "yes" }
+        else if l.starts_with("Volume: ") && !l.starts_with("Volume: n/a") {
+            // "Volume: front-left: 65536 / 100% / 0.00 dB, ...": the first percentage
+            let p = l.find("%") ?? l.len()
+            if p < l.len() {
+                d.volume = int(l[after_last(l, "/", p)..p], 0)
+            }
+        }
+    }
+    if open && !d.name.ends_with(".monitor") { out.push(d) }
+    out
+}
+
+/// Where the number before position `p` starts (after the last `sep` before it).
+pub fn after_last(s: str, sep: str, p: u64) -> u64 {
+    let head = s[0..p].clone()
+    let at = head.rfind(sep) ?? 0
+    if at == 0 && !head.starts_with(sep) { 0 } else { at + sep.len() }
+}
+
+/// `bluetoothctl show`: (name, powered, discoverable).
+pub fn parse_bt_show(text: str) -> (str, bool, bool) {
+    let name = ""
+    let powered = false
+    let disc = false
+    for l0 in text.split("\n") {
+        let l = l0.trim()
+        if l.starts_with("Name: ") { name = l[6..l.len()].clone() }
+        if l.starts_with("Powered: ") { powered = l[9..l.len()] == "yes" }
+        if l.starts_with("Discoverable: ") { disc = l[14..l.len()] == "yes" }
+    }
+    (name, powered, disc)
+}
+
+/// `bluetoothctl devices [Paired|Connected]`: "Device MAC Name" lines.
+pub fn parse_bt_devices(text: str) -> Vec<BtDev> {
+    let out = Vec.new<BtDev>()
+    for l in text.split("\n") {
+        if !l.starts_with("Device ") { continue }
+        let rest = l[7..l.len()].clone()
+        let sp = rest.find(" ") ?? rest.len()
+        let mac = rest[0..sp].clone()
+        if !mac_ok(mac) { continue }
+        out.push(BtDev { mac, name: if sp < rest.len() { rest[sp + 1..rest.len()].trim() } else { "" } })
+    }
+    out
+}
+
+/// key=value lines (`timedatectl show`, /etc/os-release); quotes around a value are taken off.
+pub fn kv(text: str, key: str) -> str {
+    for l in text.split("\n") {
+        if l.starts_with("${key}=") {
+            let v = l[key.len() + 1..l.len()].trim()
+            return unquote(v)
+        }
+    }
+    ""
+}
+
+/// 'x' or "x" -> x (gsettings and dconf print strings quoted).
+pub fn unquote(v0: str) -> str {
+    let v = v0.trim()
+    if v.len() >= 2 && ((v.starts_with("'") && v.ends_with("'")) || (v.starts_with("\"") && v.ends_with("\""))) { return v[1..v.len() - 1].clone() }
+    v
+}
+
+/// `powerprofilesctl list`: the profile names ("* " marks the current one).
+pub fn parse_profiles(text: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for l in text.split("\n") {
+        if l.len() < 4 || !l.ends_with(":") { continue }
+        if l.starts_with("* ") || (l.starts_with("  ") && l.byte(2) != 32u8) { out.push(l[2..l.len() - 1].trim()) }
+    }
+    out
+}
+
+/// A "dir/*/file" watch's records -> screens: DRM connectors' status (card0-DP-2 -> DP-2).
+pub fn parse_screens(status: str, enabled: str, modes: str) -> Vec<Screen> {
+    let out = Vec.new<Screen>()
+    for (name, st) in split_records(status) {
+        let dash = name.find("-") ?? name.len()
+        if dash >= name.len() { continue }
+        let sc = Screen { name: name[dash + 1..name.len()].clone(), connected: st.trim() == "connected" }
+        for (n2, en) in split_records(enabled) { if n2 == name { sc.enabled = en.trim() == "enabled" } }
+        for (n3, ms) in split_records(modes) {
+            if n3 != name { continue }
+            let lines = ms.trim().split("\n")
+            if ms.trim() != "" { sc.mode = lines[0].clone(); sc.modes = lines.len().to_i64() }
+        }
+        out.push(sc)
+    }
+    out
+}
+
+/// /sys/class/power_supply/*/uevent records: the batteries of this computer (not of a mouse: SCOPE=Device), and
+/// whether it runs on mains power (-1 unknown).
+pub fn parse_power(records: str) -> (Vec<Battery>, i64) {
+    let bats = Vec.new<Battery>()
+    let mains = -1
+    for (name, ev) in split_records(records) {
+        let kind = kv(ev, "POWER_SUPPLY_TYPE")
+        if kind == "Mains" { mains = int(kv(ev, "POWER_SUPPLY_ONLINE"), 0) }
+        if kind == "Battery" && kv(ev, "POWER_SUPPLY_SCOPE") != "Device" {
+            bats.push(Battery { name: name.clone(), capacity: int(kv(ev, "POWER_SUPPLY_CAPACITY"), -1), status: kv(ev, "POWER_SUPPLY_STATUS") })
+        }
+    }
+    (bats, mains)
+}
+
+/// /etc/passwd + /etc/group: people (uid 1000-59999 with a login shell); admins are in sudo or wheel.
+pub fn parse_people(passwd: str, groups: str) -> Vec<Person> {
+    let admins = ","
+    for l in groups.split("\n") {
+        let f = l.split(":")
+        if f.len() >= 4 && (f[0] == "sudo" || f[0] == "wheel") { admins.push("${f[3]},") }
+    }
+    let out = Vec.new<Person>()
+    for l in passwd.split("\n") {
+        let f = l.split(":")
+        if f.len() < 7 { continue }
+        let uid = int(f[2], -1)
+        if uid < 1000 || uid >= 60000 || f[6].ends_with("nologin") || f[6].ends_with("/false") { continue }
+        let full = f[4].split(",")[0].clone()
+        out.push(Person { login: f[0].clone(), full, uid, home: f[5].clone(), shell: f[6].clone(), admin: admins.contains(",${f[0]},") })
+    }
+    out
+}
+
+/// /proc/cpuinfo: (model, logical CPUs).
+pub fn parse_cpu(text: str) -> (str, i64) {
+    let model = ""
+    let n = 0i64
+    for l in text.split("\n") {
+        if l.starts_with("processor") { n = n + 1 }
+        if model == "" && l.starts_with("model name") {
+            let c = l.find(":") ?? l.len()
+            if c < l.len() { model = l[c + 1..l.len()].trim() }
+        }
+    }
+    (model, n)
+}
+
+/// A /proc/meminfo value in bytes ("MemTotal").
+pub fn meminfo(text: str, key: str) -> f64 {
+    for l in text.split("\n") {
+        if l.starts_with("${key}:") {
+            let w = l[key.len() + 1..l.len()].split_whitespace()
+            if w.len() > 0 { return numf(w[0], 0.0) * 1024.0 }
+        }
+    }
+    0.0
+}
+
+/// `df -B1 --output=size,used,avail /`: (size, used, free) in bytes.
+pub fn parse_df(text: str) -> (f64, f64, f64) {
+    let lines = text.trim().split("\n")
+    if lines.len() < 2 { return (0.0, 0.0, 0.0) }
+    let w = lines[1].split_whitespace()
+    if w.len() < 3 { return (0.0, 0.0, 0.0) }
+    (numf(w[0], 0.0), numf(w[1], 0.0), numf(w[2], 0.0))
+}
+
+/// /proc/uptime -> "3 days, 4 h" / "5 h 10 min".
+pub fn uptime_text(text: str) -> str {
+    let w = text.trim().split(" ")
+    let secs = numf(w[0], 0.0).to_i64()
+    let d = secs / 86400
+    let h = (secs % 86400) / 3600
+    let m = (secs % 3600) / 60
+    if d > 0 { return "${d} day${if d == 1 { "" } else { "s" }}, ${h} h" }
+    "${h} h ${m} min"
+}
+
+// ---------------------------------------------------------------------------------------------- checks
+
+/// A Bluetooth address: six two-digit hex numbers split by ":".
+pub fn mac_ok(m: str) -> bool {
+    if m.len() != 17 { return false }
+    for i in 0..17u64 {
+        let b = m.byte(i)
+        if i % 3 == 2 { if b != 58u8 { return false } }
+        else if !std.text.is_ascii_hexdigit(b) { return false }
+    }
+    true
+}
+
+/// A host name: 1-63 of a-z, 0-9 and "-", not starting or ending with "-".
+pub fn hostname_ok(h: str) -> bool {
+    if h.len() == 0 || h.len() > 63 || h.starts_with("-") || h.ends_with("-") { return false }
+    for i in 0..h.len() {
+        let b = h.byte(i)
+        if !(std.text.is_ascii_lower(b) || std.text.is_ascii_digit(b) || b == 45u8) { return false }
+    }
+    true
+}
+
+/// A word the tools take as a value, never as an option (a name, a zone, a profile).
+pub fn word_ok(w: str) -> bool { w.trim() != "" && !w.starts_with("-") && !w.contains("\n") }
+
+/// A Wi-Fi name: 1-32 bytes. A password: none, or 8-63 characters.
+pub fn ssid_ok(s: str) -> bool { s.len() >= 1 && s.len() <= 32 && !s.starts_with("-") }
+pub fn wifi_password_ok(p: str) -> bool { p == "" || (p.len() >= 8 && p.len() <= 63) }
+
+/// A tool's error message without its "Error: " prefix, on one line.
+pub fn tool_error(err: str, out: str) -> str {
+    let t = if err.trim() != "" { err.trim() } else { out.trim() }
+    let t2 = t.replace("Error: ", "").replace("\n", " ")
+    if t2.len() > 160 { "${t2[0..t2.floor_char_boundary(160)]}…" } else { t2 }
+}
+
+// ---------------------------------------------------------------------------------------------- what we read with tools
+
+pub fn read_devices() -> Vec<str> { ["nmcli", "-t", "-f", "GENERAL.DEVICE,GENERAL.TYPE,GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show"] }
+pub fn read_wifi_radio() -> Vec<str> { ["nmcli", "-t", "radio", "wifi"] }
+pub fn read_wifi_list() -> Vec<str> { ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no"] }
+pub fn read_bt_service() -> Vec<str> { ["systemctl", "is-active", "bluetooth"] }
+pub fn read_bt_show() -> Vec<str> { ["bluetoothctl", "--timeout", "2", "show"] }
+pub fn read_bt_devices(which: str) -> Vec<str> { if which == "" { ["bluetoothctl", "--timeout", "2", "devices"] } else { ["bluetoothctl", "--timeout", "2", "devices", which.clone()] } }
+pub fn read_audio(kind: str) -> Vec<str> { ["pactl", "list", "${kind}s"] }
+pub fn read_audio_default(kind: str) -> Vec<str> { ["pactl", "get-default-${kind}"] }
+pub fn read_gsetting(schema: str, key: str) -> Vec<str> { ["gsettings", "get", schema.clone(), key.clone()] }
+pub fn read_dconf(key: str) -> Vec<str> { ["dconf", "read", key.clone()] }
+pub fn read_time() -> Vec<str> { ["timedatectl", "show"] }
+pub fn read_zones() -> Vec<str> { ["timedatectl", "list-timezones"] }
+pub fn read_profile() -> Vec<str> { ["powerprofilesctl", "get"] }
+pub fn read_profiles() -> Vec<str> { ["powerprofilesctl", "list"] }
+pub fn read_disk() -> Vec<str> { ["df", "-B1", "--output=size,used,avail", "/"] }
+
+// ---------------------------------------------------------------------------------------------- what we change
+
+const IFACE: str = "org.gnome.desktop.interface"
+
+/// GNOME's accent names and the colours that show them; CrabOS's colour themes.
+pub const GN_ACCENTS: [str; 9] = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"]
+pub const GN_COLOURS: [str; 9] = ["#3584e4", "#2190a4", "#3a944a", "#c88800", "#ed5b00", "#e62d42", "#d56199", "#9141ac", "#6f8396"]
+pub const CRAB_PRESETS: str = "graphite\ncrab-gold\nocean\nforest\nmidnight\nsand"
+
+pub fn gn_colour(name: str) -> str {
+    for k in 0..9u64 { if GN_ACCENTS[k] == name { return GN_COLOURS[k].clone() } }
+    "#3584e4"
+}
+
+pub fn do_wifi_radio(on: bool) -> Vec<str> { ["nmcli", "radio", "wifi", if on { "on" } else { "off" }] }
+pub fn do_wifi_rescan() -> Vec<str> { ["nmcli", "device", "wifi", "rescan"] }
+/// Joins a network (nmcli waits at most 4 s: the app waits for it; the page shows the result when it reads again).
+/// The password goes in the arguments: Blood's std.sys.Command has no standard input (see README).
+pub fn do_wifi_join(ssid: str, password: str) -> Vec<str> {
+    let a: Vec<str> = ["nmcli", "--wait", "4", "device", "wifi", "connect", ssid.clone()]
+    if password != "" { a.push("password"); a.push(password.clone()) }
+    a
+}
+pub fn do_device(dev: str, up: bool) -> Vec<str> { ["nmcli", "device", if up { "connect" } else { "disconnect" }, dev.clone()] }
+pub fn do_bt_power(on: bool) -> Vec<str> { ["bluetoothctl", "power", if on { "on" } else { "off" }] }
+pub fn do_bt_scan() -> Vec<str> { ["bluetoothctl", "--timeout", "4", "scan", "on"] }
+/// connect, disconnect, pair, trust or remove one device
+pub fn do_bt(verb: str, mac: str) -> Vec<str> { ["bluetoothctl", verb.clone(), mac.clone()] }
+pub fn do_audio_default(kind: str, name: str) -> Vec<str> { ["pactl", "set-default-${kind}", name.clone()] }
+pub fn do_audio_volume(kind: str, name: str, pct: i64) -> Vec<str> {
+    let p = if pct < 0 { 0 } else if pct > 150 { 150 } else { pct }
+    ["pactl", "set-${kind}-volume", name.clone(), "${p}%"]
+}
+pub fn do_audio_mute(kind: str, name: str, on: bool) -> Vec<str> { ["pactl", "set-${kind}-mute", name.clone(), if on { "1" } else { "0" }] }
+/// dark: color-scheme prefer-dark, light: default
+pub fn do_dark(on: bool) -> Vec<str> { ["gsettings", "set", IFACE, "color-scheme", if on { "prefer-dark" } else { "default" }] }
+pub fn do_accent(name: str) -> Vec<str> { ["gsettings", "set", IFACE, "accent-color", name.clone()] }
+pub fn do_text_scale(f: str) -> Vec<str> { ["gsettings", "set", IFACE, "text-scaling-factor", f.clone()] }
+pub fn do_animations(on: bool) -> Vec<str> { ["gsettings", "set", IFACE, "enable-animations", if on { "true" } else { "false" }] }
+pub fn do_clock24(on: bool) -> Vec<str> { ["gsettings", "set", IFACE, "clock-format", if on { "24h" } else { "12h" }] }
+/// CrabOS's colour theme (dconf key without a schema, as the CrabOS Settings app writes it)
+pub fn do_crabos_preset(name: str) -> Vec<str> { ["dconf", "write", "/org/crabos/appearance/preset", "'${name}'"] }
+pub fn do_ntp(on: bool) -> Vec<str> { ["timedatectl", "set-ntp", if on { "true" } else { "false" }] }
+pub fn do_timezone(zone: str) -> Vec<str> { ["timedatectl", "set-timezone", zone.clone()] }
+pub fn do_profile(name: str) -> Vec<str> { ["powerprofilesctl", "set", name.clone()] }
+pub fn do_hostname(name: str) -> Vec<str> { ["hostnamectl", "set-hostname", name.clone()] }
+
+// ---------------------------------------------------------------------------------------------- fake mode
+
+/// A command line as a person would type it (arguments with spaces or quotes are quoted).
+pub fn command_line(args: Vec<str>) -> str {
+    let out = ""
+    for k in 0..args.len() {
+        if k > 0 { out.push(" ") }
+        let a = args[k].clone()
+        if a == "" || a.contains(" ") || a.contains("'") || a.contains("\"") || a.contains("\\") { out.push(std.text.fmt_quoted(a)) } else { out.push(a) }
+    }
+    out
+}
+
+/// The file name a canned answer has: the command line with "/" as "%".
+pub fn fake_name(args: Vec<str>) -> str { command_line(args).replace("/", "%") }
+
+/// Runs `args` in fake mode: appends the command line to <dir>/commands.log and answers from <dir>/cmd/<line>
+/// (or "" with exit 0 when there is no such file; exit code from "<line>.exit").
+pub fn run_fake(dir: str, args: Vec<str>) -> std.sys.Output needs { std.sys.Fs } {
+    let line = command_line(args.clone())
+    let log = try { std.sys.Fs.read_text("${dir}/commands.log")? } catch { _ => "" }
+    let _ok = try { std.sys.Fs.write("${dir}/commands.log", std.bytes.of_str("${log}${line}\n"))?; true } catch { _ => false }
+    let file = "${dir}/cmd/${fake_name(args)}"
+    let text = try { std.sys.Fs.read_text(file)? } catch { _ => "" }
+    let code = int(try { std.sys.Fs.read_text("${file}.exit")? } catch { _ => "0" }, 0)
+    std.sys.Output { status: std.sys.Exit.Code { code: code.to_u8() }, stdout: text, stderr: if code != 0 { text.clone() } else { "" } }
+}
+
+/// A command's program and arguments.
+pub fn args_of(cmd: std.sys.Command) -> Vec<str> {
+    let args: Vec<str> = [cmd.program.clone()]
+    for a in cmd.args { args.push(a.clone()) }
+    args
+}
+
+/// The std.sys.Process main provides in fake mode: commands are recorded and answered from files, never run.
+pub layer SettingsFake(move dir: str): std.sys.Process needs { std.sys.Fs } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        run_fake(dir, args_of(cmd))
+    }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "") }
+    fn pid() -> u32 { 0u32 }
+    fn kill(_pid: u64, _sig: i32) fails { std.os.Errno } { () }
+    fn ignore_sigpipe() { () }
+    fn exit(_code: u8) { () }
+}
+
+// ---------------------------------------------------------------------------------------------- services (no UI)
+//
+// One function per page read and per change. They need std.sys.Process (the tools) and, for files, std.sys.Fs with
+// `root` put in front of every path ("" on the machine, "<fake>/root" in fake mode). A change returns Done: never
+// fails; `ok` false with the tool's message when it did not work. In fake mode main provides SettingsFake.
+
+/// A tool's result.
+@derive(std.Json)
+pub struct ToolOut {
+    code: i64 = 0
+    out: str = ""
+    err: str = ""
+}
+
+/// What a change did.
+@derive(std.Json)
+pub struct Done {
+    ok: bool = false
+    /// the command line run ("" when a check refused it first)
+    command: str = ""
+    /// "" or why not (the tool's error without "Error: ", or the check that refused it)
+    message: str = ""
+}
+
+/// Runs a tool (no shell, at most 5 s).
+pub fn run_tool(args: Vec<str>) -> ToolOut needs { std.sys.Process } {
+    let cmd = std.sys.command(args[0])
+    for k in 1..args.len() { std.sys.arg(mut cmd, args[k]) }
+    cmd.stdout = std.sys.Stream.Capture
+    cmd.stderr = std.sys.Stream.Capture
+    std.sys.timeout(mut cmd, 5000000000u64)
+    try {
+        let o = std.sys.Process.run_status(cmd)?
+        if o.timed_out { ToolOut { code: 124, out: o.stdout.clone(), err: "${args[0]} took too long" } }
+        else { ToolOut { code: tool_code(o.status), out: o.stdout.clone(), err: o.stderr.clone() } }
+    } catch {
+        std.sys.IoError { kind, .. } => ToolOut { code: 127, err: "${args[0]}: ${std.sys.IoKind.message(kind)}" }
+    }
+}
+
+pub fn tool_code(st: std.sys.Exit) -> i64 {
+    match st {
+        std.sys.Exit.Code { code } => code.to_i64()
+        std.sys.Exit.Signal { number } => 128 + number.to_i64()
+        std.sys.Exit.Unknown => 255
+    }
+}
+
+/// A tool's output ("" when it failed).
+fn out_of(args: Vec<str>) -> str needs { std.sys.Process } { let o = run_tool(args); if o.code == 0 { o.out.clone() } else { "" } }
+
+/// Runs a change.
+pub fn change(args: Vec<str>) -> Done needs { std.sys.Process } {
+    let o = run_tool(args.clone())
+    Done { ok: o.code == 0, command: command_line(args), message: if o.code == 0 { "" } else { tool_error(o.err, o.out) } }
+}
+
+fn refused(why: str) -> Done { Done { ok: false, message: why.clone() } }
+
+/// A file under `root` ("" when it cannot be read).
+pub fn read_file(root: str, path: str) -> str needs { std.sys.Fs } { try { std.sys.Fs.read_text("${root}${path}")? } catch { _ => "" } }
+
+/// "dir/*/rest" under `root`: every match as records (see `records`).
+pub fn read_records(root: str, pattern: str) -> str needs { std.sys.Fs } {
+    let star = pattern.find("/*") ?? pattern.len()
+    let dir = "${root}${pattern[0..star]}"
+    let rest = pattern[star + 2..pattern.len()].clone()
+    let out = ""
+    let names = try { std.sys.Fs.list(dir)? } catch { _ => Vec.new<std.sys.DirEntry>() }
+    for e in names {
+        let text = try { std.sys.Fs.read_text("${dir}/${e.name}${rest}")? } catch { _ => "\u{0}" }
+        if text == "\u{0}" { continue }
+        if out != "" { out.push("\u{1e}") }
+        out.push("${e.name}\t${text}")
+    }
+    out
+}
+
+// The services' names and answers follow CrabOS's system API (CrabOS docs/CRAB-API.md): `network.wifi` is
+// network_wifi() here, its answer `Wifi` the struct Wifi (CrabOS's camelCase fields are snake_case here: textScale
+// -> text_scale). A change answers Done ({ ok } there, plus the command and the message here).
+
+@derive(std.Json)
+pub struct WifiNetwork {
+    ssid: str = ""
+    signal: i64 = 0
+    secured: bool = false
+    security: str = ""
+    active: bool = false
+}
+
+@derive(std.Json)
+pub struct Wifi {
+    hardware: bool = false
+    enabled: bool = false
+    device: str = ""
+    networks: Vec<WifiNetwork> = Vec.new<WifiNetwork>()
+    error: str = ""
+}
+
+@derive(std.Json)
+pub struct NetDevice {
+    device: str = ""
+    /// ethernet, wifi, loopback, ...
+    kind: str = ""
+    state: str = ""
+    connection: str = ""
+    ip: str = ""
+    gateway: str = ""
+    dns: str = ""
+}
+
+/// network.devices: every device NetworkManager knows, with its state, connection and IPv4 (one nmcli call).
+pub fn network_devices() -> Vec<NetDevice> needs { std.sys.Process } {
+    let out = Vec.new<NetDevice>()
+    for d in parse_devices(out_of(read_devices())) {
+        out.push(NetDevice { device: d.name.clone(), kind: d.kind.clone(), state: d.state.clone(), connection: d.conn.clone(), ip: d.ip.clone(), gateway: d.gateway.clone(), dns: d.dns.clone() })
+    }
+    out
+}
+
+/// network.wifi: the Wi-Fi device, whether it is on, the networks in range (up to three nmcli calls).
+pub fn network_wifi() -> Wifi needs { std.sys.Process } {
+    let d = run_tool(read_devices())
+    if d.code != 0 { return Wifi { error: tool_error(d.err, d.out) } }
+    let w = Wifi {}
+    for x in parse_devices(d.out) { if x.kind == "wifi" && w.device == "" { w.hardware = true; w.device = x.name.clone() } }
+    w.enabled = out_of(read_wifi_radio()).trim() == "enabled"
+    if w.hardware && w.enabled {
+        for n in parse_wifi(out_of(read_wifi_list())) {
+            w.networks.push(WifiNetwork { ssid: n.ssid.clone(), signal: n.signal, secured: n.security != "" && n.security != "--", security: n.security.clone(), active: n.active })
+        }
+    }
+    w
+}
+
+/// network.setWifi
+pub fn network_set_wifi(on: bool) -> Done needs { std.sys.Process } { change(do_wifi_radio(on)) }
+/// network.wifi { rescan: true } (the rescan alone)
+pub fn network_rescan() -> Done needs { std.sys.Process } { change(do_wifi_rescan()) }
+/// network.joinWifi (the password is in nmcli's arguments: Blood's std.sys.Command has no stdin)
+pub fn network_join_wifi(ssid: str, password: str) -> Done needs { std.sys.Process } {
+    if !ssid_ok(ssid) { return refused("That network name cannot be joined here") }
+    if !wifi_password_ok(password) { return refused("A Wi-Fi password has 8 to 63 characters") }
+    change(do_wifi_join(ssid, password))
+}
+/// network.setCard: connects or disconnects a device now
+pub fn network_set_card(device: str, on: bool) -> Done needs { std.sys.Process } {
+    if !word_ok(device) { return refused("No such device") }
+    change(do_device(device, on))
+}
+
+@derive(std.Json)
+pub struct BluetoothDevice {
+    address: str = ""
+    name: str = ""
+    paired: bool = false
+    connected: bool = false
+}
+
+@derive(std.Json)
+pub struct Bluetooth {
+    adapter: bool = false
+    /// the bluetooth service runs (CrabOS has no such field: its adapter is false then)
+    running: bool = false
+    name: str = ""
+    powered: bool = false
+    discoverable: bool = false
+    devices: Vec<BluetoothDevice> = Vec.new<BluetoothDevice>()
+    error: str = ""
+}
+
+/// bluetooth: the adapter and the devices it knows (up to five calls; bluetoothctl only when there is an adapter
+/// in <root>/sys/class/bluetooth and the service runs).
+pub fn bluetooth(root: str) -> Bluetooth needs { std.sys.Process, std.sys.Fs } {
+    let b = Bluetooth { adapter: read_records(root, "/sys/class/bluetooth/*/uevent") != "" }
+    if !b.adapter { return b }
+    b.running = run_tool(read_bt_service()).out.trim() == "active"
+    if !b.running { return b }
+    let sh = run_tool(read_bt_show())
+    if sh.code != 0 { b.error = tool_error(sh.err, sh.out); return b }
+    let (name, powered, disc) = parse_bt_show(sh.out)
+    b.name = name
+    b.powered = powered
+    b.discoverable = disc
+    let paired = out_of(read_bt_devices("Paired"))
+    let conn = out_of(read_bt_devices("Connected"))
+    for d in parse_bt_devices(out_of(read_bt_devices(""))) {
+        b.devices.push(BluetoothDevice { address: d.mac.clone(), name: d.name.clone(), paired: paired.contains(d.mac), connected: conn.contains(d.mac) })
+    }
+    b
+}
+
+/// bluetooth.setPower
+pub fn bluetooth_set_power(on: bool) -> Done needs { std.sys.Process } { change(do_bt_power(on)) }
+/// bluetooth.scan (4 s)
+pub fn bluetooth_scan() -> Done needs { std.sys.Process } { change(do_bt_scan()) }
+fn bt_verb(verb: str, address: str) -> Done needs { std.sys.Process } {
+    if !mac_ok(address) { return refused("Not a Bluetooth address") }
+    change(do_bt(verb, address))
+}
+/// bluetooth.pair (no pairing codes: devices that ask for one need CrabOS's agent)
+pub fn bluetooth_pair(address: str) -> Done needs { std.sys.Process } { bt_verb("pair", address) }
+pub fn bluetooth_connect(address: str) -> Done needs { std.sys.Process } { bt_verb("connect", address) }
+pub fn bluetooth_disconnect(address: str) -> Done needs { std.sys.Process } { bt_verb("disconnect", address) }
+pub fn bluetooth_remove(address: str) -> Done needs { std.sys.Process } { bt_verb("remove", address) }
+
+@derive(std.Json)
+pub struct SoundDevice {
+    name: str = ""
+    description: str = ""
+    volume: i64 = 0
+    muted: bool = false
+    is_default: bool = false
+}
+
+@derive(std.Json)
+pub struct SoundDevices {
+    outputs: Vec<SoundDevice> = Vec.new<SoundDevice>()
+    inputs: Vec<SoundDevice> = Vec.new<SoundDevice>()
+    error: str = ""
+}
+
+fn sound_list(devs: Vec<AudioDev>, def: str) -> Vec<SoundDevice> {
+    let out = Vec.new<SoundDevice>()
+    for d in devs { out.push(SoundDevice { name: d.name.clone(), description: d.desc.clone(), volume: d.volume, muted: d.muted, is_default: d.name == def }) }
+    out
+}
+
+/// sound.devices: outputs and inputs with volume (%), mute and the default (four pactl calls).
+pub fn sound_devices() -> SoundDevices needs { std.sys.Process } {
+    let o = run_tool(read_audio("sink"))
+    if o.code != 0 { return SoundDevices { error: tool_error(o.err, o.out) } }
+    SoundDevices { outputs: sound_list(parse_pactl(o.out), out_of(read_audio_default("sink")).trim()),
+                   inputs: sound_list(parse_pactl(out_of(read_audio("source"))), out_of(read_audio_default("source")).trim()) }
+}
+
+/// "output" -> pactl's "sink", "input" -> "source" ("" for anything else)
+pub fn pa_kind(kind: str) -> str { if kind == "output" { "sink" } else if kind == "input" { "source" } else { "" } }
+
+/// sound.setDefault { kind: output | input, name }
+pub fn sound_set_default(kind: str, name: str) -> Done needs { std.sys.Process } {
+    if pa_kind(kind) == "" || !word_ok(name) { return refused("No such device") }
+    change(do_audio_default(pa_kind(kind), name))
+}
+/// sound.setLevel { kind, name, volume } (0-150)
+pub fn sound_set_volume(kind: str, name: str, volume: i64) -> Done needs { std.sys.Process } {
+    if pa_kind(kind) == "" || !word_ok(name) { return refused("No such device") }
+    change(do_audio_volume(pa_kind(kind), name, volume))
+}
+/// sound.setLevel { kind, name, muted }
+pub fn sound_set_muted(kind: str, name: str, muted: bool) -> Done needs { std.sys.Process } {
+    if pa_kind(kind) == "" || !word_ok(name) { return refused("No such device") }
+    change(do_audio_mute(pa_kind(kind), name, muted))
+}
+
+@derive(std.Json)
+pub struct Backlight {
+    name: str = ""
+    level: i64 = 0
+    max: i64 = 0
+}
+
+@derive(std.Json)
+pub struct Displays {
+    screens: Vec<Screen> = Vec.new<Screen>()
+    backlights: Vec<Backlight> = Vec.new<Backlight>()
+    error: str = ""
+}
+
+/// hardware.displays (read only): connectors from <root>/sys/class/drm, backlights. CrabOS's `displays` (modes,
+/// scale, place) asks its own compositor; nothing here changes a display.
+pub fn hardware_displays(root: str) -> Displays needs { std.sys.Fs } {
+    let d = Displays { screens: parse_screens(read_records(root, "/sys/class/drm/*/status"), read_records(root, "/sys/class/drm/*/enabled"), read_records(root, "/sys/class/drm/*/modes")) }
+    let mx = split_records(read_records(root, "/sys/class/backlight/*/max_brightness"))
+    for (name, v) in split_records(read_records(root, "/sys/class/backlight/*/brightness")) {
+        let b = Backlight { name: name.clone(), level: int(v, 0) }
+        for (n2, m) in mx { if n2 == name { b.max = int(m, 0) } }
+        d.backlights.push(b)
+    }
+    d
+}
+
+/// settings.get: a GNOME setting as GVariant text ("'prefer-dark'", "true"); CrabOS's own keys (schema
+/// org.crabos.appearance) come from dconf /org/crabos/appearance/<key>.
+pub fn settings_get(schema: str, key: str) -> str needs { std.sys.Process } {
+    if !word_ok(schema) || !word_ok(key) { return "" }
+    if schema == "org.crabos.appearance" { return out_of(read_dconf("/org/crabos/appearance/${key}")).trim() }
+    out_of(read_gsetting(schema, key)).trim()
+}
+
+/// settings.set: a GNOME setting (the value as GVariant text), or CrabOS's own as above.
+pub fn settings_set(schema: str, key: str, value: str) -> Done needs { std.sys.Process } {
+    if !word_ok(schema) || !word_ok(key) || value.trim() == "" { return refused("Not a setting") }
+    if schema == "org.crabos.appearance" {
+        if !word_ok(key) { return refused("Not a setting") }
+        let a: Vec<str> = ["dconf", "write", "/org/crabos/appearance/${key}", value.clone()]
+        return change(a)
+    }
+    let a: Vec<str> = ["gsettings", "set", schema.clone(), key.clone(), value.clone()]
+    change(a)
+}
+
+@derive(std.Json)
+pub struct Appearance {
+    dark: bool = false
+    /// GNOME's accent name (blue, teal, ...) and its colour
+    accent: str = ""
+    accent_color: str = ""
+    animations: bool = true
+    font: str = ""
+    monospace: str = ""
+    text_scale: f64 = 1.0
+    /// CrabOS's colour theme ("" elsewhere)
+    preset: str = ""
+    error: str = ""
+}
+
+/// appearance (gsettings org.gnome.desktop.interface; dconf /org/crabos/appearance/preset): seven calls.
+pub fn appearance() -> Appearance needs { std.sys.Process } {
+    let g = "org.gnome.desktop.interface"
+    let sc = run_tool(read_gsetting(g, "color-scheme"))
+    if sc.code != 0 { return Appearance { error: tool_error(sc.err, sc.out) } }
+    let acc = unquote(out_of(read_gsetting(g, "accent-color")))
+    Appearance { dark: unquote(sc.out) == "prefer-dark", accent: acc.clone(), accent_color: gn_colour(acc), font: unquote(out_of(read_gsetting(g, "font-name"))),
+                 monospace: unquote(out_of(read_gsetting(g, "monospace-font-name"))), text_scale: numf(out_of(read_gsetting(g, "text-scaling-factor")), 1.0),
+                 animations: out_of(read_gsetting(g, "enable-animations")).trim() != "false", preset: unquote(out_of(read_dconf("/org/crabos/appearance/preset"))) }
+}
+
+/// appearance.set { dark }
+pub fn appearance_set_dark(on: bool) -> Done needs { std.sys.Process } { change(do_dark(on)) }
+/// appearance.set { accent }: blue, teal, green, yellow, orange, red, pink, purple or slate
+pub fn appearance_set_accent(name: str) -> Done needs { std.sys.Process } {
+    let known = false
+    for k in 0..9u64 { if GN_ACCENTS[k] == name { known = true } }
+    if !known { return refused("Not an accent colour") }
+    change(do_accent(name))
+}
+/// appearance.set { textScale }: 0.5 to 3.0
+pub fn appearance_set_text_scale(factor: f64) -> Done needs { std.sys.Process } {
+    if factor < 0.5 || factor > 3.0 { return refused("Text size is 50% to 300%") }
+    change(do_text_scale(fixed_plain(factor)))
+}
+/// appearance.set { animations }
+pub fn appearance_set_animations(on: bool) -> Done needs { std.sys.Process } { change(do_animations(on)) }
+/// settings.set org.crabos.appearance preset (graphite, crab-gold, ocean, forest, midnight, sand)
+pub fn appearance_set_preset(name: str) -> Done needs { std.sys.Process } {
+    let known = false
+    for p in CRAB_PRESETS.split("\n") { if p == name { known = true } }
+    if !known { return refused("Not a CrabOS theme") }
+    change(do_crabos_preset(name))
+}
+
+@derive(std.Json)
+pub struct DateTime {
+    timezone: str = ""
+    ntp: bool = false
+    can_ntp: bool = false
+    synced: bool = false
+    rtc_local: bool = false
+    clock24: bool = false
+    error: str = ""
+}
+
+/// datetime (timedatectl show, gsettings clock-format)
+pub fn datetime() -> DateTime needs { std.sys.Process } {
+    let t = run_tool(read_time())
+    if t.code != 0 { return DateTime { error: tool_error(t.err, t.out) } }
+    DateTime { timezone: kv(t.out, "Timezone"), ntp: kv(t.out, "NTP") == "yes", can_ntp: kv(t.out, "CanNTP") == "yes", synced: kv(t.out, "NTPSynchronized") == "yes",
+               rtc_local: kv(t.out, "LocalRTC") == "yes", clock24: unquote(out_of(read_gsetting("org.gnome.desktop.interface", "clock-format"))) == "24h" }
+}
+
+/// datetime.timezones (about 600)
+pub fn datetime_timezones() -> Vec<str> needs { std.sys.Process } {
+    let out = Vec.new<str>()
+    for l in out_of(read_zones()).split("\n") { if l.trim() != "" { out.push(l.trim()) } }
+    out
+}
+
+/// datetime.setNtp (polkit may ask for an administrator's password)
+pub fn datetime_set_ntp(on: bool) -> Done needs { std.sys.Process } { change(do_ntp(on)) }
+/// datetime.setClock24
+pub fn datetime_set_clock24(on: bool) -> Done needs { std.sys.Process } { change(do_clock24(on)) }
+/// datetime.setTimezone (polkit may ask for an administrator's password)
+pub fn datetime_set_timezone(zone: str) -> Done needs { std.sys.Process } {
+    let known = false
+    for z in datetime_timezones() { if z == zone { known = true } }
+    if !word_ok(zone) || !known { return refused("“${zone}” is not a time zone (like Europe/Paris)") }
+    change(do_timezone(zone))
+}
+
+@derive(std.Json)
+pub struct Power {
+    battery: bool = false
+    percent: i64 = -1
+    charging: bool = false
+    plugged: bool = false
+    /// every battery of the computer (not a mouse's)
+    batteries: Vec<Battery> = Vec.new<Battery>()
+}
+
+/// power: the battery from <root>/sys/class/power_supply (files only).
+pub fn power(root: str) -> Power needs { std.sys.Fs } {
+    let (bats, mains) = parse_power(read_records(root, "/sys/class/power_supply/*/uevent"))
+    let p = Power { battery: bats.len() > 0, plugged: mains == 1, batteries: bats.clone() }
+    if bats.len() > 0 { p.percent = bats[0].capacity; p.charging = bats[0].status == "Charging" }
+    p
+}
+
+@derive(std.Json)
+pub struct PowerProfile {
+    /// performance, balanced, power-saver
+    current: str = ""
+    profiles: Vec<str> = Vec.new<str>()
+    error: str = ""
+}
+
+/// The power profile (power-profiles-daemon; CrabOS uses it only in game mode: games.set performance).
+pub fn power_profile() -> PowerProfile needs { std.sys.Process } {
+    let l = run_tool(read_profiles())
+    if l.code != 0 { return PowerProfile { error: tool_error(l.err, l.out) } }
+    PowerProfile { current: out_of(read_profile()).trim(), profiles: parse_profiles(l.out) }
+}
+
+pub fn power_set_profile(name: str) -> Done needs { std.sys.Process } {
+    let known = false
+    for p in parse_profiles(out_of(read_profiles())) { if p == name { known = true } }
+    if !word_ok(name) || !known { return refused("Not a power mode here") }
+    change(do_profile(name))
+}
+
+@derive(std.Json)
+pub struct User {
+    name: str = ""
+    full_name: str = ""
+    uid: i64 = 0
+    home: str = ""
+    shell: str = ""
+    admin: bool = false
+    me: bool = false
+}
+
+/// users: accounts from <root>/etc/passwd (UID 1000 up, with a login shell), admins from sudo/wheel; `me` is the
+/// login name of the user running the app (main reads $USER), first in the list.
+pub fn users(root: str, me: str) -> Vec<User> needs { std.sys.Fs } {
+    let mine = Vec.new<User>()
+    let rest = Vec.new<User>()
+    for p in parse_people(read_file(root, "/etc/passwd"), read_file(root, "/etc/group")) {
+        let u = User { name: p.login.clone(), full_name: p.full.clone(), uid: p.uid, home: p.home.clone(), shell: p.shell.clone(), admin: p.admin, me: p.login == me }
+        if u.me { mine.push(u) } else { rest.push(u) }
+    }
+    for u in rest { mine.push(u.clone()) }
+    mine
+}
+
+@derive(std.Json)
+pub struct SystemInfo {
+    base: str = ""
+    kernel: str = ""
+    cpu: str = ""
+    cores: i64 = 0
+    memory_gb: f64 = 0.0
+    memory_free_gb: f64 = 0.0
+    disk_gb: f64 = 0.0
+    disk_free_gb: f64 = 0.0
+    hostname: str = ""
+    uptime: str = ""
+}
+
+/// system (About): files under <root>, plus `df` for the disk.
+pub fn system(root: str) -> SystemInfo needs { std.sys.Process, std.sys.Fs } {
+    let (cpu, n) = parse_cpu(read_file(root, "/proc/cpuinfo"))
+    let mem = read_file(root, "/proc/meminfo")
+    let (size, _used, free) = parse_df(out_of(read_disk()))
+    let up = read_file(root, "/proc/uptime")
+    let gb = 1073741824.0
+    SystemInfo { base: kv(read_file(root, "/etc/os-release"), "PRETTY_NAME"), kernel: read_file(root, "/proc/sys/kernel/osrelease").trim(), cpu, cores: n,
+                 memory_gb: meminfo(mem, "MemTotal") / gb, memory_free_gb: meminfo(mem, "MemAvailable") / gb, disk_gb: size / gb, disk_free_gb: free / gb,
+                 hostname: read_file(root, "/proc/sys/kernel/hostname").trim(), uptime: if up != "" { uptime_text(up) } else { "" } }
+}
+
+@derive(std.Json)
+pub struct ComputerName {
+    name: str = ""
+    hostname: str = ""
+}
+
+/// computer.name (the static host name for both: no pretty name here)
+pub fn computer_name(root: str) -> ComputerName needs { std.sys.Fs } {
+    let h = read_file(root, "/proc/sys/kernel/hostname").trim()
+    ComputerName { name: h.clone(), hostname: h }
+}
+
+/// computer.setName (hostnamectl; polkit asks for an administrator's password)
+pub fn computer_set_name(name: str) -> Done needs { std.sys.Process } {
+    if !hostname_ok(name) { return refused("A computer name has a-z, 0-9 and - only (up to 63)") }
+    change(do_hostname(name))
+}

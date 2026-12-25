@@ -1,0 +1,2746 @@
+{
+  "name": "MainForm",
+  "caption": "Bloodwork gallery",
+  "size": [
+    1200,
+    830
+  ],
+  "components": [
+    {
+      "type": "Timer",
+      "name": "tmr_clock",
+      "props": {
+        "interval": 1000
+      },
+      "events": {
+        "on_timer": "tmr_clock_timer"
+      }
+    },
+    {
+      "type": "Action",
+      "name": "act_palette",
+      "props": {
+        "shortcut": "mod+k"
+      },
+      "events": {
+        "on_execute": "act_palette_execute"
+      }
+    },
+    {
+      "type": "MainMenu",
+      "name": "mm_main",
+      "props": {},
+      "events": {},
+      "children": [
+        {
+          "type": "MenuItem",
+          "name": "mi_file",
+          "props": {
+            "caption": "File"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "MenuItem",
+              "name": "mi_about",
+              "props": {
+                "caption": "About"
+              },
+              "events": {
+                "on_click": "mi_about_click"
+              }
+            },
+            {
+              "type": "MenuItem",
+              "name": "mi_sep",
+              "props": {
+                "caption": "-"
+              },
+              "events": {}
+            },
+            {
+              "type": "MenuItem",
+              "name": "mi_quit",
+              "props": {
+                "caption": "Quit",
+                "shortcut": "Ctrl+Q"
+              },
+              "events": {
+                "on_click": "mi_quit_click"
+              }
+            }
+          ]
+        },
+        {
+          "type": "MenuItem",
+          "name": "mi_view",
+          "props": {
+            "caption": "View"
+          },
+          "events": {},
+          "children": [
+            {
+              "type": "MenuItem",
+              "name": "mi_next",
+              "props": {
+                "caption": "Next page"
+              },
+              "events": {
+                "on_click": "mi_next_click"
+              }
+            },
+            {
+              "type": "MenuItem",
+              "name": "mi_prev",
+              "props": {
+                "caption": "Previous page"
+              },
+              "events": {
+                "on_click": "mi_prev_click"
+              }
+            },
+            {
+              "type": "MenuItem",
+              "name": "mi_cmds",
+              "props": {
+                "caption": "Commands…",
+                "shortcut": "Ctrl+K"
+              },
+              "events": {
+                "on_click": "mi_cmds_click"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "PopupMenu",
+      "name": "pm_edit",
+      "props": {},
+      "events": {},
+      "children": [
+        {
+          "type": "MenuItem",
+          "name": "pi_cut",
+          "props": {
+            "caption": "Cut"
+          },
+          "events": {
+            "on_click": "pi_cut_click"
+          }
+        },
+        {
+          "type": "MenuItem",
+          "name": "pi_copy",
+          "props": {
+            "caption": "Copy"
+          },
+          "events": {
+            "on_click": "pi_copy_click"
+          }
+        },
+        {
+          "type": "MenuItem",
+          "name": "pi_paste",
+          "props": {
+            "caption": "Paste"
+          },
+          "events": {
+            "on_click": "pi_paste_click"
+          }
+        }
+      ]
+    }
+  ],
+  "children": [
+    {
+      "type": "Label",
+      "name": "lbl_title",
+      "bounds": [
+        20,
+        10,
+        600,
+        30
+      ],
+      "props": {
+        "caption": "Bloodwork gallery",
+        "font_size": 20,
+        "bold": true
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Tabs",
+      "name": "tab_pages",
+      "bounds": [
+        20,
+        48,
+        1160,
+        38
+      ],
+      "props": {
+        "items": "Buttons\nText\nChoices\nDates\nLists\nTables\nCharts\nLayout\nMenus\nFeedback\nMedia\nCode"
+      },
+      "events": {
+        "on_change": "tab_pages_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page1",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: Button · Button (coloured) · ToggleButton · SplitButton · Link · Label · Chip · Badge · StatusBadge · KeyCap · Avatar · AvatarGroup · Timer · Divider",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_hello",
+      "bounds": [
+        20,
+        120,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Say hello"
+      },
+      "events": {
+        "on_click": "btn_hello_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_primary",
+      "bounds": [
+        170,
+        120,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Primary",
+        "color": "#dc1f3a",
+        "bold": true
+      },
+      "events": {
+        "on_click": "btn_primary_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Toggle",
+      "name": "tgl_bold",
+      "bounds": [
+        320,
+        120,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Shout"
+      },
+      "events": {
+        "on_toggle": "tgl_bold_toggle"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "SplitButton",
+      "name": "sb_save",
+      "bounds": [
+        470,
+        120,
+        150,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_click": "sb_save_click",
+        "on_choose": "sb_save_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Link",
+      "name": "lnk_more",
+      "bounds": [
+        640,
+        126,
+        140,
+        24
+      ],
+      "props": {
+        "caption": "Learn more"
+      },
+      "events": {
+        "on_click": "lnk_more_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_big",
+      "bounds": [
+        800,
+        120,
+        380,
+        30
+      ],
+      "props": {
+        "caption": "A big bold label",
+        "font_size": 20,
+        "bold": true
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Chip",
+      "name": "chp_vegan",
+      "bounds": [
+        20,
+        200,
+        90,
+        30
+      ],
+      "props": {
+        "caption": "Vegan"
+      },
+      "events": {
+        "on_toggle": "chp_vegan_toggle"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Chip",
+      "name": "chp_spicy",
+      "bounds": [
+        120,
+        200,
+        90,
+        30
+      ],
+      "props": {
+        "caption": "Spicy",
+        "checked": true
+      },
+      "events": {
+        "on_toggle": "chp_spicy_toggle"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Badge",
+      "name": "bdg_count",
+      "bounds": [
+        240,
+        205,
+        44,
+        20
+      ],
+      "props": {
+        "caption": "0"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "StatusBadge",
+      "name": "stb_paid",
+      "bounds": [
+        320,
+        204,
+        80,
+        22
+      ],
+      "props": {
+        "caption": "Paid",
+        "kind": "success"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "StatusBadge",
+      "name": "stb_late",
+      "bounds": [
+        410,
+        204,
+        80,
+        22
+      ],
+      "props": {
+        "caption": "Late",
+        "kind": "error"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Kbd",
+      "name": "kbd_ctrl",
+      "bounds": [
+        520,
+        204,
+        44,
+        22
+      ],
+      "props": {
+        "caption": "Ctrl"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Kbd",
+      "name": "kbd_k",
+      "bounds": [
+        570,
+        204,
+        28,
+        22
+      ],
+      "props": {
+        "caption": "K"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_kbd",
+      "bounds": [
+        606,
+        204,
+        300,
+        22
+      ],
+      "props": {
+        "caption": "opens the command palette (an Action)",
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Avatar",
+      "name": "av_ada",
+      "bounds": [
+        20,
+        270,
+        40,
+        40
+      ],
+      "props": {
+        "caption": "Ada Lovelace"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "AvatarGroup",
+      "name": "avg_team",
+      "bounds": [
+        140,
+        272,
+        160,
+        36
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_clock",
+      "bounds": [
+        340,
+        280,
+        400,
+        24
+      ],
+      "props": {
+        "caption": "Timer: 0 s"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Divider",
+      "name": "div_a",
+      "bounds": [
+        20,
+        350,
+        1160,
+        1
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_basic_help",
+      "bounds": [
+        20,
+        370,
+        1160,
+        60
+      ],
+      "props": {
+        "caption": "Click the buttons, chips and the link: the status line at the bottom says what happened. The Timer ticks the clock above; the Action runs on Ctrl+K; the form's MainMenu is at the top; a PopupMenu opens from the Menus page.",
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page2",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: TextBox · PasswordBox · SearchBox · NumberInput · Combobox · HotKey · OtpInput · Memo · TagEdit",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Input",
+      "name": "txt_name",
+      "bounds": [
+        20,
+        120,
+        260,
+        36
+      ],
+      "props": {
+        "placeholder": "Your name"
+      },
+      "events": {
+        "on_change": "txt_name_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Password",
+      "name": "pwd_pin",
+      "bounds": [
+        300,
+        120,
+        260,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_change": "pwd_pin_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "SearchBox",
+      "name": "sch_find",
+      "bounds": [
+        580,
+        120,
+        260,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_change": "sch_find_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "NumberInput",
+      "name": "num_qty",
+      "bounds": [
+        860,
+        120,
+        160,
+        36
+      ],
+      "props": {
+        "value": 2.0
+      },
+      "events": {
+        "on_change": "num_qty_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Combobox",
+      "name": "cbx_fruit",
+      "bounds": [
+        20,
+        200,
+        260,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_change": "cbx_fruit_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ShortcutInput",
+      "name": "hk_key",
+      "bounds": [
+        300,
+        200,
+        260,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_change": "hk_key_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "OtpInput",
+      "name": "otp_code",
+      "bounds": [
+        580,
+        194,
+        240,
+        48
+      ],
+      "props": {},
+      "events": {
+        "on_change": "otp_code_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "TextArea",
+      "name": "mem_note",
+      "bounds": [
+        20,
+        290,
+        420,
+        160
+      ],
+      "props": {
+        "value": "First line\nSecond line",
+        "placeholder": "Notes"
+      },
+      "events": {
+        "on_change": "mem_note_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "TagInput",
+      "name": "tag_topics",
+      "bounds": [
+        460,
+        290,
+        380,
+        80
+      ],
+      "props": {},
+      "events": {
+        "on_change": "tag_topics_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page3",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: CheckBox · TriStateCheckBox · Switch · RadioButton · Segmented · ComboBox · Rating · ToggleGroup · Slider · RangeSlider · ColorPicker · EmojiPicker",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "CheckBox",
+      "name": "chk_gift",
+      "bounds": [
+        20,
+        120,
+        180,
+        28
+      ],
+      "props": {
+        "caption": "Gift wrap"
+      },
+      "events": {
+        "on_toggle": "chk_gift_toggle"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "CheckBox3",
+      "name": "chk3_all",
+      "bounds": [
+        20,
+        180,
+        180,
+        28
+      ],
+      "props": {},
+      "events": {
+        "on_toggle": "chk3_all_toggle"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Switch",
+      "name": "sw_express",
+      "bounds": [
+        20,
+        240,
+        180,
+        32
+      ],
+      "props": {
+        "caption": "Express"
+      },
+      "events": {
+        "on_toggle": "sw_express_toggle"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Radio",
+      "name": "rb_card",
+      "bounds": [
+        220,
+        120,
+        160,
+        28
+      ],
+      "props": {
+        "caption": "Card",
+        "group": "pay",
+        "checked": true
+      },
+      "events": {
+        "on_change": "pay_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Radio",
+      "name": "rb_cash",
+      "bounds": [
+        220,
+        150,
+        160,
+        28
+      ],
+      "props": {
+        "caption": "Cash",
+        "group": "pay"
+      },
+      "events": {
+        "on_change": "pay_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Segmented",
+      "name": "seg_size",
+      "bounds": [
+        220,
+        240,
+        240,
+        32
+      ],
+      "props": {
+        "items": "Small\nMedium\nLarge",
+        "selected": 1
+      },
+      "events": {
+        "on_change": "seg_size_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Select",
+      "name": "sel_colour",
+      "bounds": [
+        480,
+        120,
+        200,
+        36
+      ],
+      "props": {
+        "items": "Red\nGreen\nBlue"
+      },
+      "events": {
+        "on_change": "sel_colour_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Rating",
+      "name": "rat_stars",
+      "bounds": [
+        700,
+        126,
+        140,
+        28
+      ],
+      "props": {},
+      "events": {
+        "on_change": "rat_stars_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ToggleGroup",
+      "name": "tgg_fmt",
+      "bounds": [
+        480,
+        240,
+        260,
+        34
+      ],
+      "props": {},
+      "events": {
+        "on_change": "tgg_fmt_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Slider",
+      "name": "sld_vol",
+      "bounds": [
+        20,
+        320,
+        300,
+        28
+      ],
+      "props": {},
+      "events": {
+        "on_change": "sld_vol_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "RangeSlider",
+      "name": "rng_price",
+      "bounds": [
+        340,
+        310,
+        300,
+        90
+      ],
+      "props": {},
+      "events": {
+        "on_change": "rng_price_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ColorPicker",
+      "name": "clr_pick",
+      "bounds": [
+        20,
+        440,
+        320,
+        140
+      ],
+      "props": {},
+      "events": {
+        "on_change": "clr_pick_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "EmojiPicker",
+      "name": "emo_pick",
+      "bounds": [
+        860,
+        120,
+        320,
+        320
+      ],
+      "props": {},
+      "events": {
+        "on_change": "emo_pick_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page4",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: Calendar · DateRangePicker · DatePicker · TimeField",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Calendar",
+      "name": "cal_day",
+      "bounds": [
+        20,
+        120,
+        280,
+        260
+      ],
+      "props": {},
+      "events": {
+        "on_change": "cal_day_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "DateRange",
+      "name": "dr_trip",
+      "bounds": [
+        320,
+        120,
+        280,
+        300
+      ],
+      "props": {},
+      "events": {
+        "on_change": "dr_trip_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "DatePicker",
+      "name": "dp_when",
+      "bounds": [
+        620,
+        120,
+        200,
+        36
+      ],
+      "props": {
+        "visible": false
+      },
+      "events": {
+        "on_change": "dp_when_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "TimeField",
+      "name": "tf_time",
+      "bounds": [
+        620,
+        200,
+        240,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_change": "tf_time_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page5",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: ListBox · ListView · VirtualListBox (10,000 rows) · DragListBox · Pagination",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ListBox",
+      "name": "lst_city",
+      "bounds": [
+        20,
+        120,
+        200,
+        200
+      ],
+      "props": {
+        "items": "Boston\nChennai\nLondon\nTokyo\nZurich"
+      },
+      "events": {
+        "on_change": "lst_city_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ListView",
+      "name": "lv_set",
+      "bounds": [
+        240,
+        120,
+        320,
+        230
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "lv_set_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "VirtualList",
+      "name": "vl_rows",
+      "bounds": [
+        580,
+        120,
+        280,
+        300
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "vl_rows_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "DragList",
+      "name": "drg_todo",
+      "bounds": [
+        880,
+        120,
+        300,
+        280
+      ],
+      "props": {},
+      "events": {
+        "on_drop": "drg_todo_drop"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Pagination",
+      "name": "pag_pages",
+      "bounds": [
+        20,
+        460,
+        300,
+        32
+      ],
+      "props": {
+        "pages": 7
+      },
+      "events": {
+        "on_change": "pag_pages_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page6",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: Grid · DataGrid (sort, check) · TreeView · TreeGrid",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Table",
+      "name": "tbl_cart",
+      "bounds": [
+        20,
+        120,
+        360,
+        200
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "tbl_cart_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "DataTable",
+      "name": "dg_items",
+      "bounds": [
+        400,
+        120,
+        420,
+        250
+      ],
+      "props": {
+        "checks": true
+      },
+      "events": {
+        "on_choose": "dg_items_choose",
+        "on_sort": "dg_items_sort",
+        "on_check": "dg_items_check"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "TreeView",
+      "name": "tv_files",
+      "bounds": [
+        840,
+        120,
+        240,
+        220
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "tv_files_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "TreeTable",
+      "name": "tt_files",
+      "bounds": [
+        20,
+        410,
+        420,
+        220
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "tt_files_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page7",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: BarChart · LineChart · AreaChart · ScatterChart · StackedBarChart · PieChart · DonutChart · Timeline · StatCard · Sparkline",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "BarChart",
+      "name": "bar_week",
+      "bounds": [
+        20,
+        120,
+        280,
+        180
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "LineChart",
+      "name": "line_week",
+      "bounds": [
+        310,
+        120,
+        280,
+        180
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "AreaChart",
+      "name": "area_week",
+      "bounds": [
+        600,
+        120,
+        280,
+        180
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ScatterChart",
+      "name": "sct_sales",
+      "bounds": [
+        890,
+        120,
+        290,
+        180
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "MultiBarChart",
+      "name": "mbar_q",
+      "bounds": [
+        20,
+        340,
+        280,
+        200
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "PieChart",
+      "name": "pie_spend",
+      "bounds": [
+        310,
+        340,
+        280,
+        130
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "DonutChart",
+      "name": "dnt_spend",
+      "bounds": [
+        600,
+        340,
+        280,
+        130
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Timeline",
+      "name": "tl_order",
+      "bounds": [
+        890,
+        340,
+        290,
+        160
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Stat",
+      "name": "st_orders",
+      "bounds": [
+        310,
+        510,
+        140,
+        90
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Stat",
+      "name": "st_users",
+      "bounds": [
+        460,
+        510,
+        140,
+        90
+      ],
+      "props": {
+        "caption": "Users",
+        "value": "342",
+        "change": "-3%"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Sparkline",
+      "name": "spk_trend",
+      "bounds": [
+        620,
+        540,
+        160,
+        30
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_shuffle",
+      "bounds": [
+        20,
+        570,
+        160,
+        36
+      ],
+      "props": {
+        "caption": "New numbers"
+      },
+      "events": {
+        "on_click": "btn_shuffle_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page8",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: Panel (container) · Card · Banner · Notebook · Accordion · SplitView · Splitter · DockPanel",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Panel",
+      "name": "pnl_box",
+      "bounds": [
+        20,
+        120,
+        200,
+        170
+      ],
+      "props": {
+        "color": "#2c2c2e"
+      },
+      "events": {
+        "on_click": "pnl_box_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "children": [
+        {
+          "type": "Label",
+          "name": "lbl_in_panel",
+          "bounds": [
+            12,
+            12,
+            176,
+            40
+          ],
+          "props": {
+            "caption": "Inside a panel"
+          },
+          "events": {},
+          "anchors": [
+            "Left",
+            "Top"
+          ]
+        },
+        {
+          "type": "Button",
+          "name": "btn_recolour",
+          "bounds": [
+            12,
+            110,
+            176,
+            36
+          ],
+          "props": {
+            "caption": "Recolour"
+          },
+          "events": {
+            "on_click": "btn_recolour_click"
+          },
+          "anchors": [
+            "Left",
+            "Top"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Card",
+      "name": "crd_trip",
+      "bounds": [
+        240,
+        120,
+        280,
+        290
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "crd_trip_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Hero",
+      "name": "hro_top",
+      "bounds": [
+        540,
+        120,
+        380,
+        190
+      ],
+      "props": {},
+      "events": {
+        "on_click": "hro_top_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "PageStack",
+      "name": "nb_demo",
+      "bounds": [
+        940,
+        120,
+        240,
+        190
+      ],
+      "props": {
+        "border": "#48484a",
+        "items": "lbl_nb_one,btn_nb_next\nlbl_nb_two,btn_nb_back"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_nb_one",
+      "bounds": [
+        956,
+        140,
+        210,
+        60
+      ],
+      "props": {
+        "caption": "Notebook page 1 of 2"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_nb_next",
+      "bounds": [
+        956,
+        250,
+        100,
+        36
+      ],
+      "props": {
+        "caption": "Next ›"
+      },
+      "events": {
+        "on_click": "btn_nb_next_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_nb_two",
+      "bounds": [
+        956,
+        140,
+        210,
+        60
+      ],
+      "props": {
+        "caption": "Page 2: a Notebook shows one page at a time"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_nb_back",
+      "bounds": [
+        956,
+        250,
+        100,
+        36
+      ],
+      "props": {
+        "caption": "‹ Back"
+      },
+      "events": {
+        "on_click": "btn_nb_back_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Accordion",
+      "name": "acc_faq",
+      "bounds": [
+        540,
+        340,
+        380,
+        140
+      ],
+      "props": {},
+      "events": {
+        "on_change": "acc_faq_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "SplitView",
+      "name": "spv_mail",
+      "bounds": [
+        20,
+        450,
+        360,
+        220
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_spv_left",
+      "bounds": [
+        32,
+        462,
+        120,
+        24
+      ],
+      "props": {
+        "caption": "Folders"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_spv_right",
+      "bounds": [
+        176,
+        462,
+        190,
+        24
+      ],
+      "props": {
+        "caption": "Messages"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Splitter",
+      "name": "spl_panes",
+      "bounds": [
+        400,
+        510,
+        360,
+        160
+      ],
+      "props": {},
+      "events": {
+        "on_change": "spl_panes_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Dock",
+      "name": "dck_tools",
+      "bounds": [
+        780,
+        510,
+        400,
+        160
+      ],
+      "props": {},
+      "events": {
+        "on_change": "dck_tools_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page9",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: TitleBar · MainMenu (control) · Toolbar · NavBar · Breadcrumb · Steps · PopupMenu (button) · ContextMenu · PopupMenu (component)",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "TitleBar",
+      "name": "ttl_win",
+      "bounds": [
+        20,
+        120,
+        560,
+        38
+      ],
+      "props": {
+        "caption": "Gallery window"
+      },
+      "events": {
+        "on_choose": "ttl_win_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "MenuBar",
+      "name": "mb_main",
+      "bounds": [
+        20,
+        200,
+        560,
+        34
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "mb_main_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Toolbar",
+      "name": "tb_tools",
+      "bounds": [
+        620,
+        120,
+        360,
+        40
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "tb_tools_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "NavBar",
+      "name": "nav_orders",
+      "bounds": [
+        620,
+        200,
+        400,
+        48
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "nav_orders_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Breadcrumb",
+      "name": "bc_path",
+      "bounds": [
+        620,
+        290,
+        300,
+        24
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "bc_path_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Steps",
+      "name": "stp_order",
+      "bounds": [
+        620,
+        360,
+        400,
+        28
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "stp_order_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Menu",
+      "name": "mnu_actions",
+      "bounds": [
+        20,
+        470,
+        130,
+        36
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "mnu_actions_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_ctx",
+      "bounds": [
+        170,
+        470,
+        180,
+        36
+      ],
+      "props": {
+        "caption": "Open context menu"
+      },
+      "events": {
+        "on_click": "btn_ctx_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ContextMenu",
+      "name": "ctx_file",
+      "bounds": [
+        170,
+        510,
+        180,
+        160
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "ctx_file_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_popup",
+      "bounds": [
+        380,
+        470,
+        200,
+        36
+      ],
+      "props": {
+        "caption": "Open popup menu"
+      },
+      "events": {
+        "on_click": "btn_popup_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page10",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: Alert · ProgressBar · BusyBar · Spinner · Skeleton · EmptyState · Dialog · BottomSheet · Toast · CommandPalette · Popover · Hint · HoverCard (point at it)",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Alert",
+      "name": "alr_saved",
+      "bounds": [
+        20,
+        120,
+        360,
+        64
+      ],
+      "props": {},
+      "events": {
+        "on_click": "alr_saved_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "ProgressBar",
+      "name": "pb_fill",
+      "bounds": [
+        20,
+        220,
+        360,
+        8
+      ],
+      "props": {
+        "value": 0.3
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "BusyBar",
+      "name": "bsy_load",
+      "bounds": [
+        20,
+        270,
+        360,
+        6
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Spinner",
+      "name": "spn_busy",
+      "bounds": [
+        400,
+        120,
+        24,
+        24
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Skeleton",
+      "name": "skl_rows",
+      "bounds": [
+        400,
+        180,
+        260,
+        80
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "EmptyState",
+      "name": "emp_files",
+      "bounds": [
+        680,
+        120,
+        300,
+        200
+      ],
+      "props": {},
+      "events": {
+        "on_click": "emp_files_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_dialog",
+      "bounds": [
+        20,
+        360,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Open dialog"
+      },
+      "events": {
+        "on_click": "btn_dialog_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_sheet",
+      "bounds": [
+        170,
+        360,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Open sheet"
+      },
+      "events": {
+        "on_click": "btn_sheet_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_toast",
+      "bounds": [
+        320,
+        360,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Show toast"
+      },
+      "events": {
+        "on_click": "btn_toast_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_cmd",
+      "bounds": [
+        470,
+        360,
+        170,
+        36
+      ],
+      "props": {
+        "caption": "Commands (Ctrl+K)"
+      },
+      "events": {
+        "on_click": "btn_cmd_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_pop",
+      "bounds": [
+        660,
+        360,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Popover"
+      },
+      "events": {
+        "on_click": "btn_pop_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "btn_tip",
+      "bounds": [
+        810,
+        360,
+        130,
+        36
+      ],
+      "props": {
+        "caption": "Hint"
+      },
+      "events": {
+        "on_click": "btn_tip_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "HoverCard",
+      "name": "hc_ada",
+      "bounds": [
+        960,
+        364,
+        120,
+        28
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Popover",
+      "name": "pop_tip",
+      "bounds": [
+        660,
+        410,
+        260,
+        90
+      ],
+      "props": {
+        "checked": false
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Tooltip",
+      "name": "tip_saved",
+      "bounds": [
+        810,
+        410,
+        160,
+        26
+      ],
+      "props": {
+        "checked": false
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Dialog",
+      "name": "dlg_confirm",
+      "bounds": [
+        450,
+        300,
+        300,
+        160
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "dlg_confirm_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Sheet",
+      "name": "sht_share",
+      "bounds": [
+        400,
+        560,
+        400,
+        220
+      ],
+      "props": {},
+      "events": {
+        "on_choose": "sht_share_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "CommandPalette",
+      "name": "cmd_palette",
+      "bounds": [
+        420,
+        140,
+        360,
+        300
+      ],
+      "props": {
+        "items": "Next page\nPrevious page\nShow a toast\nOpen the dialog\nAbout"
+      },
+      "events": {
+        "on_choose": "cmd_palette_choose"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Toast",
+      "name": "tst_done",
+      "bounds": [
+        500,
+        700,
+        200,
+        36
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page11",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: Image · Carousel · MediaPlayer · WebBrowser",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Image",
+      "name": "img_photo",
+      "bounds": [
+        20,
+        120,
+        240,
+        180
+      ],
+      "props": {
+        "radius": 10
+      },
+      "events": {
+        "on_click": "img_photo_click"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Image",
+      "name": "img_night",
+      "bounds": [
+        280,
+        120,
+        240,
+        180
+      ],
+      "props": {
+        "src": "asset:/night.png",
+        "fit": "contain"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Carousel",
+      "name": "car_pics",
+      "bounds": [
+        540,
+        120,
+        400,
+        240
+      ],
+      "props": {
+        "items": "asset:/picture.png\nasset:/night.png"
+      },
+      "events": {
+        "on_change": "car_pics_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Video",
+      "name": "vid_clip",
+      "bounds": [
+        20,
+        360,
+        400,
+        225
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "WebView",
+      "name": "web_page",
+      "bounds": [
+        440,
+        400,
+        500,
+        240
+      ],
+      "props": {
+        "src": "https://example.com"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_page12",
+      "bounds": [
+        20,
+        96,
+        1160,
+        20
+      ],
+      "props": {
+        "caption": "On this page: SynEdit · RichEdit (types into the Markdown) · Markdown · Console (try help) · DiffView · PaintBox (tap to draw)",
+        "font_size": 12,
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "CodeEditor",
+      "name": "ed_code",
+      "bounds": [
+        20,
+        120,
+        380,
+        240
+      ],
+      "props": {},
+      "events": {
+        "on_change": "ed_code_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "RichEditor",
+      "name": "rich_notes",
+      "bounds": [
+        410,
+        120,
+        380,
+        240
+      ],
+      "props": {},
+      "events": {
+        "on_change": "rich_notes_change"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Markdown",
+      "name": "md_view",
+      "bounds": [
+        800,
+        120,
+        380,
+        240
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Terminal",
+      "name": "term",
+      "bounds": [
+        20,
+        400,
+        380,
+        260
+      ],
+      "props": {},
+      "events": {
+        "on_submit": "term_submit"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "DiffView",
+      "name": "dif_text",
+      "bounds": [
+        410,
+        400,
+        380,
+        260
+      ],
+      "props": {
+        "old": "milk\nbread\neggs",
+        "new": "milk\nbutter\neggs\njam"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Canvas",
+      "name": "cnv_draw",
+      "bounds": [
+        800,
+        400,
+        380,
+        260
+      ],
+      "props": {},
+      "events": {
+        "on_tap": "cnv_draw_tap"
+      },
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "PageStack",
+      "name": "nb_pages",
+      "bounds": [
+        20,
+        96,
+        1160,
+        660
+      ],
+      "props": {
+        "items": "lbl_page1,btn_hello,btn_primary,tgl_bold,sb_save,lnk_more,lbl_big,chp_vegan,chp_spicy,bdg_count,stb_paid,stb_late,kbd_ctrl,kbd_k,lbl_kbd,av_ada,avg_team,lbl_clock,div_a,lbl_basic_help\nlbl_page2,txt_name,pwd_pin,sch_find,num_qty,cbx_fruit,hk_key,otp_code,mem_note,tag_topics\nlbl_page3,chk_gift,chk3_all,sw_express,rb_card,rb_cash,seg_size,sel_colour,rat_stars,tgg_fmt,sld_vol,rng_price,clr_pick,emo_pick\nlbl_page4,cal_day,dr_trip,dp_when,tf_time\nlbl_page5,lst_city,lv_set,vl_rows,drg_todo,pag_pages\nlbl_page6,tbl_cart,dg_items,tv_files,tt_files\nlbl_page7,bar_week,line_week,area_week,sct_sales,mbar_q,pie_spend,dnt_spend,tl_order,st_orders,st_users,spk_trend,btn_shuffle\nlbl_page8,pnl_box,lbl_in_panel,btn_recolour,crd_trip,hro_top,nb_demo,lbl_nb_one,btn_nb_next,lbl_nb_two,btn_nb_back,acc_faq,spv_mail,lbl_spv_left,lbl_spv_right,spl_panes,dck_tools\nlbl_page9,ttl_win,mb_main,tb_tools,nav_orders,bc_path,stp_order,mnu_actions,btn_ctx,ctx_file,btn_popup\nlbl_page10,alr_saved,pb_fill,bsy_load,spn_busy,skl_rows,emp_files,btn_dialog,btn_sheet,btn_toast,btn_cmd,btn_pop,btn_tip,hc_ada,pop_tip,tip_saved,dlg_confirm,sht_share,cmd_palette,tst_done\nlbl_page11,img_photo,img_night,car_pics,vid_clip,web_page\nlbl_page12,ed_code,rich_notes,md_view,term,dif_text,cnv_draw"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Divider",
+      "name": "div_status",
+      "bounds": [
+        0,
+        762,
+        1200,
+        1
+      ],
+      "props": {},
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "lbl_status",
+      "bounds": [
+        20,
+        770,
+        1160,
+        24
+      ],
+      "props": {
+        "caption": "Pick a page above; every control says what it did here.",
+        "text_color": "#8e8e93"
+      },
+      "events": {},
+      "anchors": [
+        "Left",
+        "Top"
+      ]
+    }
+  ],
+  "events": {
+    "on_create": "form_create"
+  }
+}

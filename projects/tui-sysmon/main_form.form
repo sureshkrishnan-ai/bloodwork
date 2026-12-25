@@ -1,0 +1,409 @@
+{
+  "name": "MainForm",
+  "caption": "System monitor",
+  "kind": "Tui",
+  "size": [
+    1000,
+    600
+  ],
+  "children": [
+    {
+      "type": "TuiLabel",
+      "name": "lblHost",
+      "bounds": [
+        10,
+        0,
+        700,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "System monitor",
+        "bold": true
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiLabel",
+      "name": "lblUp",
+      "bounds": [
+        10,
+        20,
+        700,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "reading /proc…",
+        "color": "#7d8590"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiBigText",
+      "name": "bigClock",
+      "bounds": [
+        800,
+        0,
+        200,
+        60
+      ],
+      "anchors": [
+        "Top",
+        "Right"
+      ],
+      "props": {
+        "caption": "00:00"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiGauge",
+      "name": "gCpu",
+      "bounds": [
+        0,
+        60,
+        440,
+        60
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "CPU",
+        "position": 0
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiGauge",
+      "name": "gMem",
+      "bounds": [
+        0,
+        120,
+        440,
+        60
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "Memory",
+        "position": 0,
+        "color": "#58a6ff"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiLineGauge",
+      "name": "lgSwap",
+      "bounds": [
+        10,
+        180,
+        420,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "Swap  ",
+        "position": 0,
+        "color": "#d29922"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiLineGauge",
+      "name": "lgCache",
+      "bounds": [
+        10,
+        200,
+        420,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "Cached",
+        "position": 0,
+        "color": "#3fb950"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiSparkline",
+      "name": "spkCpu",
+      "bounds": [
+        450,
+        60,
+        300,
+        160
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "CPU, last minute",
+        "values": ""
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiBarChart",
+      "name": "barsLoad",
+      "bounds": [
+        760,
+        60,
+        240,
+        160
+      ],
+      "anchors": [
+        "Top",
+        "Right"
+      ],
+      "props": {
+        "title": "Load × 100",
+        "values": "1m:0\n5m:0\n15m:0",
+        "bar_width": 6
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiChart",
+      "name": "chartNet",
+      "bounds": [
+        0,
+        220,
+        500,
+        220
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "Network KB/s",
+        "series": "rx: 0\ntx: 0"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiDataGrid",
+      "name": "dgProc",
+      "bounds": [
+        510,
+        220,
+        490,
+        340
+      ],
+      "anchors": [
+        "Left",
+        "Top",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "title": "Processes (< > s sort)",
+        "columns": "PID:7|Name:15|State:5|RSS MB:7|Thr:5",
+        "rows": "",
+        "sort_column": 3,
+        "sort_descending": true,
+        "signed_columns": ""
+      },
+      "events": {
+        "on_select": "dgProc_select"
+      }
+    },
+    {
+      "type": "TuiStatusDot",
+      "name": "dotSsh",
+      "bounds": [
+        10,
+        440,
+        220,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "sshd",
+        "state": "Off"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusDot",
+      "name": "dotCron",
+      "bounds": [
+        10,
+        460,
+        220,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "cron",
+        "state": "Off"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusDot",
+      "name": "dotDocker",
+      "bounds": [
+        10,
+        480,
+        220,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "dockerd",
+        "state": "Off"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusDot",
+      "name": "dotDbus",
+      "bounds": [
+        10,
+        500,
+        220,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "dbus-daemon",
+        "state": "Off"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusDot",
+      "name": "dotNet",
+      "bounds": [
+        10,
+        520,
+        220,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "caption": "NetworkManager",
+        "state": "Off"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiLog",
+      "name": "logSys",
+      "bounds": [
+        240,
+        440,
+        260,
+        120
+      ],
+      "anchors": [
+        "Left",
+        "Top"
+      ],
+      "props": {
+        "title": "Events",
+        "show_time": true,
+        "max_lines": 200
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiKeyHelp",
+      "name": "keys",
+      "bounds": [
+        0,
+        560,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "keys": "Tab=next, < >=sort column, s=reverse, p=pause, t=theme, q=quit"
+      },
+      "events": {}
+    },
+    {
+      "type": "TuiStatusBar",
+      "name": "status",
+      "bounds": [
+        0,
+        580,
+        1000,
+        20
+      ],
+      "anchors": [
+        "Left",
+        "Right",
+        "Bottom"
+      ],
+      "props": {
+        "panels": "Live from /proc|every second"
+      },
+      "events": {}
+    }
+  ],
+  "components": [
+    {
+      "type": "TuiTimer",
+      "name": "tmr",
+      "props": {
+        "interval_ms": 1000
+      },
+      "events": {
+        "on_timer": "tmr_timer"
+      }
+    },
+    {
+      "type": "TuiShortcuts",
+      "name": "sc",
+      "props": {
+        "keys": "p=pause, t=theme, q=quit"
+      },
+      "events": {
+        "on_item": "sc_item"
+      }
+    }
+  ],
+  "events": {
+    "on_create": "form_create"
+  }
+}
